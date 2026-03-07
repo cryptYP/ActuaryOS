@@ -18,7 +18,7 @@ Hand Gestures ──→ Overshoot.ai ──→ Real-time Transforms ──→ Bl
 - **Refine** — Iteratively modify designs with natural language ("make the base wider and gold")
 - **Live Loop** — Real-time hand manipulation via Overshoot.ai at 60fps
 
-**17 Tool Modules**
+**18 Tool Modules**
 
 | Tool | Purpose |
 |------|---------|
@@ -39,6 +39,7 @@ Hand Gestures ──→ Overshoot.ai ──→ Real-time Transforms ──→ Bl
 | `browserbase_tool` | Headless browser scraping for reference images + design inspiration |
 | `afterquery_tool` | Structured queries, analytics, and reporting on design database |
 | `livekit_tool` | Real-time voice interface for hands-free design commands |
+| `live_render_tool` | Continuous viewport streaming at configurable FPS |
 
 ## Architecture
 
@@ -50,8 +51,9 @@ vibecode/
   orchestrator.py         # 4-mode router
   config.py               # Env-based feature flags
   event_bus.py            # Pub/sub for optional integrations
-  tools/                  # 17 standalone tool modules
-  tests/                  # 83 unit tests
+  server_bridge.py        # WebSocket server (frontend ↔ tools ↔ Blender)
+  tools/                  # 18 standalone tool modules
+  tests/                  # 109 unit tests
   docs/plans/             # Design & implementation docs
 ```
 
@@ -130,6 +132,53 @@ export_scene("product.glb", fmt="gltf")
 render_turntable("./turntable/", frames=36)
 ```
 
+### Frontend Integration (WebSocket Server)
+
+```bash
+# Start the server bridge
+python server_bridge.py --port 8765
+```
+
+The frontend connects via WebSocket and sends JSON commands:
+
+```javascript
+const ws = new WebSocket("ws://localhost:8765");
+
+// Generate a 3D model from text
+ws.send(JSON.stringify({ action: "prompt_to_3d", params: { prompt: "a minimalist desk lamp" } }));
+
+// Start live viewport streaming (frames arrive as base64 PNG)
+ws.send(JSON.stringify({ action: "start_live_render", params: { fps: 15, width: 960, height: 540 } }));
+
+// Import a 3D asset from the frontend
+ws.send(JSON.stringify({ action: "import_asset", params: { file_path: "/tmp/uploaded_model.glb" } }));
+
+// Refine with natural language
+ws.send(JSON.stringify({ action: "refine", params: { instruction: "make the base gold and wider" } }));
+
+// Apply material from library
+ws.send(JSON.stringify({ action: "apply_material", params: { object_name: "Base", material_name: "polished_gold" } }));
+
+// Execute raw Blender Python (escape hatch)
+ws.send(JSON.stringify({ action: "execute_code", params: { code: "bpy.ops.object.select_all(action='SELECT')" } }));
+
+// Listen for responses
+ws.onmessage = (event) => {
+  const msg = JSON.parse(event.data);
+  if (msg.type === "frame") {
+    // msg.data = base64 PNG frame from live viewport
+    img.src = "data:image/png;base64," + msg.data;
+  } else if (msg.type === "result") {
+    console.log(msg.action, msg.data);
+  } else if (msg.type === "event") {
+    // Real-time events: object_moved, voice_command, etc.
+    console.log(msg.event, msg.data);
+  }
+};
+```
+
+**Available Actions:** `prompt_to_3d`, `image_to_3d`, `refine`, `build_scene`, `apply_diff`, `start_live_render`, `stop_live_render`, `set_live_fps`, `set_live_resolution`, `start_live_loop`, `stop_live_loop`, `clear_scene`, `get_scene`, `render`, `capture_viewport`, `import_asset`, `export`, `auto_frame`, `studio_lighting`, `apply_material`, `list_materials`, `undo`, `redo`, `check_constraints`, `generate_variations`, `execute_code`, `search_designs`, `design_stats`
+
 ## Configuration
 
 All config via environment variables:
@@ -176,7 +225,7 @@ All config via environment variables:
 
 ```bash
 python -m pytest tests/ -v
-# 83 tests, all passing
+# 109 tests, all passing
 ```
 
 ## License

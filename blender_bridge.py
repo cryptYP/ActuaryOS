@@ -14,6 +14,16 @@ DEFAULT_PORT = 9876
 RECV_BUFFER = 65536
 TIMEOUT = 30
 
+# Persistent connection for reduced latency on repeated commands
+_persistent_sock: socket.socket | None = None
+_persistent_lock = None
+
+try:
+    import threading
+    _persistent_lock = threading.Lock()
+except ImportError:
+    pass
+
 
 def _send_raw(command: dict, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, timeout: int = TIMEOUT) -> dict:
     """Send a raw JSON command to the BlenderMCP addon and return the response."""
@@ -39,6 +49,66 @@ def _send_raw(command: dict, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT,
     if response:
         return json.loads(response.decode("utf-8"))
     raise ConnectionError("No response from Blender")
+
+
+def get_persistent_connection(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> socket.socket:
+    """Get or create a persistent TCP connection to Blender for reduced latency."""
+    global _persistent_sock
+    if _persistent_lock:
+        _persistent_lock.acquire()
+    try:
+        if _persistent_sock is None:
+            _persistent_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            _persistent_sock.connect((host, port))
+        return _persistent_sock
+    except Exception:
+        _persistent_sock = None
+        raise
+    finally:
+        if _persistent_lock:
+            _persistent_lock.release()
+
+
+def send_persistent(bpy_script: str) -> dict | None:
+    """Send a command via persistent connection (faster, no socket setup overhead).
+
+    Falls back to send_command() if persistent connection fails.
+    """
+    try:
+        sock = get_persistent_connection()
+        msg = json.dumps({"type": "execute_code", "params": {"code": bpy_script}})
+        sock.sendall(msg.encode("utf-8"))
+        sock.settimeout(TIMEOUT)
+        response = b""
+        while True:
+            chunk = sock.recv(RECV_BUFFER)
+            if not chunk:
+                break
+            response += chunk
+            try:
+                return json.loads(response.decode("utf-8"))
+            except json.JSONDecodeError:
+                continue
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        global _persistent_sock
+        if _persistent_sock:
+            try:
+                _persistent_sock.close()
+            except Exception:
+                pass
+            _persistent_sock = None
+        return send_command(bpy_script)
+
+
+def close_persistent():
+    """Close the persistent connection."""
+    global _persistent_sock
+    if _persistent_sock:
+        try:
+            _persistent_sock.close()
+        except Exception:
+            pass
+        _persistent_sock = None
 
 
 def send_command(bpy_script: str) -> dict:
@@ -174,3 +244,36 @@ obj.data.materials.append(mat)
 "{obj_name} created"
 """
     return send_command(code)
+
+
+def import_asset(file_path: str) -> dict:
+    """Import a 3D asset file into the current Blender scene.
+
+    Supports: .glb, .gltf, .obj, .fbx, .stl, .usd, .usdc, .usda, .ply
+    """
+    abs_path = os.path.abspath(file_path)
+    ext = os.path.splitext(abs_path)[1].lower()
+
+    import_commands = {
+        ".glb": f"bpy.ops.import_scene.gltf(filepath='{abs_path}')",
+        ".gltf": f"bpy.ops.import_scene.gltf(filepath='{abs_path}')",
+        ".obj": f"bpy.ops.wm.obj_import(filepath='{abs_path}')",
+        ".fbx": f"bpy.ops.import_scene.fbx(filepath='{abs_path}')",
+        ".stl": f"bpy.ops.wm.stl_import(filepath='{abs_path}')",
+        ".usd": f"bpy.ops.wm.usd_import(filepath='{abs_path}')",
+        ".usdc": f"bpy.ops.wm.usd_import(filepath='{abs_path}')",
+        ".usda": f"bpy.ops.wm.usd_import(filepath='{abs_path}')",
+        ".ply": f"bpy.ops.wm.ply_import(filepath='{abs_path}')",
+    }
+
+    if ext not in import_commands:
+        raise ValueError(f"Unsupported import format: {ext}. Supported: {list(import_commands.keys())}")
+
+    return send_command(f"""
+import bpy
+before = set(o.name for o in bpy.data.objects)
+{import_commands[ext]}
+after = set(o.name for o in bpy.data.objects)
+new_objects = list(after - before)
+str(new_objects)
+""")

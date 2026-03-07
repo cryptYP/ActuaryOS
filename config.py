@@ -21,6 +21,16 @@ class Config:
 
         self.chromadb_path = os.environ.get("CHROMADB_PATH", "./design_library")
 
+        self.browserbase_api_key = os.environ.get("BROWSERBASE_API_KEY", "")
+        self.browserbase_enabled = os.environ.get("BROWSERBASE_ENABLED", "true").lower() == "true"
+
+        self.livekit_url = os.environ.get("LIVEKIT_URL", "")
+        self.livekit_api_key = os.environ.get("LIVEKIT_API_KEY", "")
+        self.livekit_api_secret = os.environ.get("LIVEKIT_API_SECRET", "")
+        self.livekit_enabled = os.environ.get("LIVEKIT_ENABLED", "true").lower() == "true"
+
+        self.afterquery_enabled = os.environ.get("AFTERQUERY_ENABLED", "true").lower() == "true"
+
     def is_tool_enabled(self, tool_name: str) -> bool:
         return getattr(self, f"{tool_name}_enabled", False)
 

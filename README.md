@@ -18,7 +18,7 @@ Hand Gestures ──→ Overshoot.ai ──→ Real-time Transforms ──→ Bl
 - **Refine** — Iteratively modify designs with natural language ("make the base wider and gold")
 - **Live Loop** — Real-time hand manipulation via Overshoot.ai at 60fps
 
-**13 Tool Modules**
+**17 Tool Modules**
 
 | Tool | Purpose |
 |------|---------|
@@ -35,6 +35,10 @@ Hand Gestures ──→ Overshoot.ai ──→ Real-time Transforms ──→ Bl
 | `variation_tool` | Generate N design variations from a single prompt |
 | `constraint_tool` | Physical plausibility checks (floating, overlaps, scale) |
 | `screenshot_tool` | Viewport captures, before/after comparison |
+| `chromadb_tool` | Vector similarity search, design library management |
+| `browserbase_tool` | Headless browser scraping for reference images + design inspiration |
+| `afterquery_tool` | Structured queries, analytics, and reporting on design database |
+| `livekit_tool` | Real-time voice interface for hands-free design commands |
 
 ## Architecture
 
@@ -46,8 +50,8 @@ vibecode/
   orchestrator.py         # 4-mode router
   config.py               # Env-based feature flags
   event_bus.py            # Pub/sub for optional integrations
-  tools/                  # 13 standalone tool modules
-  tests/                  # 52 unit tests
+  tools/                  # 17 standalone tool modules
+  tests/                  # 83 unit tests
   docs/plans/             # Design & implementation docs
 ```
 
@@ -139,6 +143,10 @@ All config via environment variables:
 | `BLENDER_HOST` | `localhost` | Blender MCP host |
 | `BLENDER_PORT` | `9876` | Blender MCP port |
 | `CHROMADB_PATH` | `./design_library` | ChromaDB storage path |
+| `BROWSERBASE_API_KEY` | — | Browserbase API key for web scraping |
+| `LIVEKIT_URL` | — | LiveKit server URL |
+| `LIVEKIT_API_KEY` | — | LiveKit API key |
+| `LIVEKIT_API_SECRET` | — | LiveKit API secret |
 
 ## Performance
 
@@ -160,13 +168,15 @@ All config via environment variables:
 - **Lyria 3** — Audio analysis & sonic feedback (optional)
 - **BlenderMCP** — TCP bridge to Blender's Python API
 - **ChromaDB** — Vector similarity search for design library
+- **Browserbase** — Headless browser scraping for reference material
+- **LiveKit** — Real-time voice interface for hands-free commands
 - **OpenCV** — Image enhancement, ArUco marker measurement
 
 ## Tests
 
 ```bash
 python -m pytest tests/ -v
-# 52 tests, all passing
+# 83 tests, all passing
 ```
 
 ## License

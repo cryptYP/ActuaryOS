@@ -7,6 +7,7 @@ class Config:
     def __init__(self):
         self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "")
         self.gemini_model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        self.gemini_lite_model = os.environ.get("GEMINI_LITE_MODEL", "gemini-3.1-flash-lite")
         self.gemini_enabled = os.environ.get("GEMINI_ENABLED", "true").lower() == "true"
 
         self.nanobana_enabled = os.environ.get("NANOBANA_ENABLED", "true").lower() == "true"

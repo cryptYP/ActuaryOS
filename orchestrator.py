@@ -15,10 +15,15 @@ _overshoot: OvershootBridge | None = None
 _current_scene: dict | None = None
 
 
-def prompt_to_3d(prompt: str) -> dict:
-    """Mode 1: Text prompt -> Gemini -> Blender."""
+def prompt_to_3d(prompt: str, lite: bool = False) -> dict:
+    """Mode 1: Text prompt -> Gemini -> Blender.
+
+    Args:
+        prompt: Product description
+        lite: Use Gemini 3.1 Flash-Lite (faster/cheaper, good for simple products)
+    """
     global _current_scene
-    scene_graph = gemini_tool.generate(prompt)
+    scene_graph = gemini_tool.generate(prompt, lite=lite)
     build_result = scene_builder.build_scene(scene_graph)
     _current_scene = scene_graph
     return {"scene_graph": scene_graph, "build_result": build_result}
@@ -34,8 +39,12 @@ def image_to_3d(image_path: str) -> dict:
 
 
 def refine(current_scene: dict | None = None, instruction: str = "",
-           reference_image: str | None = None) -> dict:
-    """Mode 3: Refine current scene via instruction or reference image."""
+           reference_image: str | None = None, lite: bool = False) -> dict:
+    """Mode 3: Refine current scene via instruction or reference image.
+
+    Args:
+        lite: Use Gemini 3.1 Flash-Lite for faster refinement
+    """
     global _current_scene
     scene = current_scene or _current_scene
     if not scene:
@@ -44,7 +53,7 @@ def refine(current_scene: dict | None = None, instruction: str = "",
     if reference_image:
         diff = reference_tool.refine_from_reference(reference_image, scene)
     else:
-        diff = gemini_tool.refine(scene, instruction)
+        diff = gemini_tool.refine(scene, instruction, lite=lite)
 
     apply_result = scene_builder.apply_diff(diff)
 

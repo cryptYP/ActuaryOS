@@ -150,7 +150,7 @@ def _dispatch(action: str, params: dict) -> dict:
 # --- Core pipeline handlers ---
 
 def _handle_prompt_to_3d(params: dict) -> dict:
-    result = prompt_to_3d(params["prompt"])
+    result = prompt_to_3d(params["prompt"], lite=params.get("lite", False))
     return {"scene_graph": result["scene_graph"], "status": "built"}
 
 
@@ -164,6 +164,7 @@ def _handle_refine(params: dict) -> dict:
         current_scene=params.get("scene"),
         instruction=params.get("instruction", ""),
         reference_image=params.get("reference_image"),
+        lite=params.get("lite", False),
     )
     return {"diff": result["diff"], "status": "refined"}
 

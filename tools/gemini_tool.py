@@ -51,20 +51,33 @@ You MUST return this exact JSON structure:
 The top-level key MUST be "parts" (not "nodes", "objects", or "children"). Use flat list, no nesting."""
 
 
-def generate(prompt: str) -> dict:
-    """Generate a new scene graph from a text prompt."""
-    return gemini_client.design_product(prompt, model_name=config.gemini_model)
+def generate(prompt: str, lite: bool = False) -> dict:
+    """Generate a new scene graph from a text prompt.
+
+    Args:
+        prompt: Product description
+        lite: If True, use Gemini 3.1 Flash-Lite (faster, lower cost, good for simple products)
+    """
+    model = config.gemini_lite_model if lite else config.gemini_model
+    return gemini_client.design_product(prompt, model_name=model)
 
 
-def refine(current_scene: dict, instruction: str) -> dict:
-    """Generate a scene graph diff from current scene + modification instruction."""
+def refine(current_scene: dict, instruction: str, lite: bool = False) -> dict:
+    """Generate a scene graph diff from current scene + modification instruction.
+
+    Args:
+        current_scene: Current scene graph JSON
+        instruction: Natural language modification
+        lite: If True, use Gemini 3.1 Flash-Lite for faster refinement
+    """
     prompt = f"""Current scene graph:
 {json.dumps(current_scene, indent=2)}
 
 Modification instruction: {instruction}
 
 Return the diff JSON only."""
-    return _call_gemini(REFINE_PROMPT, prompt)
+    model = config.gemini_lite_model if lite else config.gemini_model
+    return _call_gemini(REFINE_PROMPT, prompt, model_name=model)
 
 
 def from_reference(nanobana_analysis: dict) -> dict:
@@ -100,11 +113,11 @@ def _flatten_parts(nodes: list) -> list:
     return flat
 
 
-def _call_gemini(system: str, user_prompt: str) -> dict:
+def _call_gemini(system: str, user_prompt: str, model_name: str = None) -> dict:
     """Raw Gemini call with custom system prompt."""
     genai.configure(api_key=config.gemini_api_key)
     model = genai.GenerativeModel(
-        model_name=config.gemini_model,
+        model_name=model_name or config.gemini_model,
         system_instruction=system,
     )
     response = model.generate_content(

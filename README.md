@@ -186,7 +186,8 @@ All config via environment variables:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `GEMINI_API_KEY` | — | Google Gemini API key |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model for scene generation |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Primary model for scene generation |
+| `GEMINI_LITE_MODEL` | `gemini-3.1-flash-lite` | Lightweight model for fast/cheap generation |
 | `OVERSHOOT_WS_URL` | `ws://localhost:8080` | Overshoot.ai WebSocket URL |
 | `LYRIA_ENABLED` | `false` | Enable audio feedback |
 | `BLENDER_HOST` | `localhost` | Blender MCP host |
@@ -211,7 +212,8 @@ All config via environment variables:
 
 ## Tech Stack
 
-- **Gemini 2.5 Flash/Pro** — Scene graph generation & refinement
+- **Gemini 2.5 Flash/Pro** — Primary scene graph generation & refinement
+- **Gemini 3.1 Flash-Lite** — Lightweight model for fast iteration and simple products
 - **NanoBanana 2** — Visual analysis, image enhancement, measurement
 - **Overshoot.ai** — Real-time hand/gesture tracking
 - **Lyria 3** — Audio analysis & sonic feedback (optional)

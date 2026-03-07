@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.env
+design_library/
+test_exports/
+test_turntable/
+test_render.png
+desk_lamp_render.png
+desk_lamp_render2.png
+backtest_render.png
+/tmp/
+*.blend1
+.DS_Store
+
+# Separate projects in parent dir
+get-shit-done/
+omni-sentinel/
+skills/
+superpowers/
+
+# Claude local settings
+.claude/settings.local.json

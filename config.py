@@ -1,0 +1,28 @@
+"""Configuration module — env-based feature flags, API keys, tool enable/disable."""
+
+import os
+
+
+class Config:
+    def __init__(self):
+        self.gemini_api_key = os.environ.get("GEMINI_API_KEY", "")
+        self.gemini_model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        self.gemini_enabled = os.environ.get("GEMINI_ENABLED", "true").lower() == "true"
+
+        self.nanobana_enabled = os.environ.get("NANOBANA_ENABLED", "true").lower() == "true"
+
+        self.overshoot_enabled = os.environ.get("OVERSHOOT_ENABLED", "true").lower() == "true"
+        self.overshoot_ws_url = os.environ.get("OVERSHOOT_WS_URL", "ws://localhost:8080")
+
+        self.lyria_enabled = os.environ.get("LYRIA_ENABLED", "false").lower() == "true"
+
+        self.blender_host = os.environ.get("BLENDER_HOST", "localhost")
+        self.blender_port = int(os.environ.get("BLENDER_PORT", "9876"))
+
+        self.chromadb_path = os.environ.get("CHROMADB_PATH", "./design_library")
+
+    def is_tool_enabled(self, tool_name: str) -> bool:
+        return getattr(self, f"{tool_name}_enabled", False)
+
+
+config = Config()

@@ -136,6 +136,11 @@ def _dispatch(action: str, params: dict) -> dict:
         # Raw Blender command (escape hatch for frontend)
         "execute_code": _handle_execute_code,
 
+        # Intent execution (VibeCAD integration)
+        "execute_intent": _handle_execute_intent,
+        "execute_intent_batch": _handle_execute_intent_batch,
+        "list_scene_objects": _handle_list_scene_objects,
+
         # Query
         "search_designs": _handle_search_designs,
         "design_stats": _handle_design_stats,
@@ -376,6 +381,58 @@ def _handle_design_stats(params: dict) -> dict:
     return stats()
 
 
+# --- Intent execution (VibeCAD integration) ---
+
+def _handle_execute_intent(params: dict) -> dict:
+    """Execute a single ModelingOperation from VibeCAD's IntentService."""
+    from tools.intent_adapter import execute_operation
+    result = execute_operation(
+        operation=params["operation"],
+        target=params.get("target"),
+        parameters=params.get("parameters", {}),
+    )
+    return {"status": "executed", "operation": params["operation"], "result": result}
+
+
+def _handle_execute_intent_batch(params: dict) -> dict:
+    """Execute multiple ModelingOperations in sequence."""
+    from tools.intent_adapter import execute_operation
+    operations = params.get("operations", [])
+    results = []
+    for op in operations:
+        try:
+            result = execute_operation(
+                operation=op["operation"],
+                target=op.get("target"),
+                parameters=op.get("parameters", {}),
+            )
+            results.append({"operation": op["operation"], "status": "ok", "result": result})
+        except Exception as e:
+            results.append({"operation": op["operation"], "status": "error", "error": str(e)})
+    return {"status": "batch_complete", "results": results, "total": len(results)}
+
+
+def _handle_list_scene_objects(params: dict) -> dict:
+    """List all objects in the current Blender scene with their transforms."""
+    result = blender_bridge.send_command("""
+import bpy
+import json
+objects = []
+for obj in bpy.data.objects:
+    if obj.type == 'MESH':
+        objects.append({
+            "name": obj.name,
+            "type": obj.type,
+            "position": list(obj.location),
+            "rotation": [round(r, 4) for r in obj.rotation_euler],
+            "scale": list(obj.scale),
+            "visible": obj.visible_get(),
+        })
+json.dumps(objects)
+""")
+    return {"objects": result}
+
+
 # --- Event forwarding ---
 
 def _setup_event_forwarding():
@@ -385,6 +442,7 @@ def _setup_event_forwarding():
         "object_created", "object_deleted",
         "voice_command", "voice_agent_connected", "voice_agent_disconnected",
         "live_render_started", "live_render_stopped",
+        "intent_executed",
     ]
 
     for event_name in events_to_forward:

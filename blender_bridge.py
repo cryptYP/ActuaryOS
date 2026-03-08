@@ -1,11 +1,17 @@
 """
 blender_bridge.py — Clean Python wrapper for BlenderMCP TCP socket connection.
 Provides functions to control Blender remotely via the BlenderMCP addon.
+
+Can auto-launch Blender with the MCP addon enabled via launch_blender().
 """
 
+import shutil
 import socket
 import json
 import os
+import subprocess
+import sys
+import time
 from typing import Any, Optional
 
 
@@ -13,6 +19,9 @@ DEFAULT_HOST = "localhost"
 DEFAULT_PORT = 9876
 RECV_BUFFER = 65536
 TIMEOUT = 30
+
+# Blender process reference for lifecycle management
+_blender_process: subprocess.Popen | None = None
 
 # Persistent connection for reduced latency on repeated commands
 _persistent_sock: socket.socket | None = None
@@ -23,6 +32,272 @@ try:
     _persistent_lock = threading.Lock()
 except ImportError:
     pass
+
+
+# ---------------------------------------------------------------------------
+# Auto-launch Blender with MCP addon
+# ---------------------------------------------------------------------------
+
+# Known Blender binary locations (macOS, Linux, Windows)
+_BLENDER_SEARCH_PATHS = [
+    "/Applications/Blender.app/Contents/MacOS/Blender",  # macOS
+    "/usr/bin/blender",                                    # Linux
+    "/usr/local/bin/blender",
+    "/snap/bin/blender",
+    os.path.expanduser("~/blender/blender"),
+]
+
+# MCP addon & startup script locations
+_MCP_ADDON_PATHS = [
+    "/private/tmp/blender_mcp_addon.py",
+    "/tmp/blender_mcp_addon.py",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_mcp_addon.py"),
+]
+
+_MCP_STARTUP_PATHS = [
+    "/private/tmp/blender_mcp_startup.py",
+    "/tmp/blender_mcp_startup.py",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_mcp_startup.py"),
+]
+
+
+def find_blender() -> str | None:
+    """Find the Blender binary on this system."""
+    # Check PATH first
+    blender_in_path = shutil.which("blender")
+    if blender_in_path:
+        return blender_in_path
+    # Check known locations
+    for path in _BLENDER_SEARCH_PATHS:
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def find_mcp_addon() -> str | None:
+    """Find the BlenderMCP addon script."""
+    for path in _MCP_ADDON_PATHS:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def find_mcp_startup() -> str | None:
+    """Find the BlenderMCP startup script."""
+    for path in _MCP_STARTUP_PATHS:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def is_blender_mcp_running(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> bool:
+    """Check if BlenderMCP server is already listening on the expected port."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(2)
+        s.connect((host, port))
+        s.close()
+        return True
+    except (ConnectionRefusedError, OSError, socket.timeout):
+        return False
+
+
+def _ensure_addon_installed(addon_path: str) -> str:
+    """Copy the MCP addon to Blender's addons directory if not already there.
+
+    Returns the path where the addon was placed.
+    """
+    # Find Blender user addons directory
+    home = os.path.expanduser("~")
+    blender_versions_dir = os.path.join(home, "Library", "Application Support", "Blender")
+
+    # Try to find the version directory
+    if os.path.isdir(blender_versions_dir):
+        versions = sorted(os.listdir(blender_versions_dir), reverse=True)
+        for v in versions:
+            addons_dir = os.path.join(blender_versions_dir, v, "scripts", "addons")
+            if os.path.isdir(addons_dir) or os.path.isdir(os.path.join(blender_versions_dir, v)):
+                os.makedirs(addons_dir, exist_ok=True)
+                dest = os.path.join(addons_dir, "blender_mcp_addon.py")
+                if not os.path.isfile(dest):
+                    shutil.copy2(addon_path, dest)
+                return dest
+
+    # Linux fallback
+    for base in [
+        os.path.join(home, ".config", "blender"),
+        os.path.join(home, ".blender"),
+    ]:
+        if os.path.isdir(base):
+            versions = sorted(os.listdir(base), reverse=True)
+            for v in versions:
+                addons_dir = os.path.join(base, v, "scripts", "addons")
+                os.makedirs(addons_dir, exist_ok=True)
+                dest = os.path.join(addons_dir, "blender_mcp_addon.py")
+                if not os.path.isfile(dest):
+                    shutil.copy2(addon_path, dest)
+                return dest
+
+    return addon_path
+
+
+def _create_startup_script(addon_path: str) -> str:
+    """Create a temporary startup script that enables the MCP addon and starts the server."""
+    import tempfile
+    script = f'''import bpy
+import addon_utils
+import sys
+import os
+
+# Install addon if needed
+addon_path = r"{addon_path}"
+addon_dir = os.path.dirname(addon_path)
+if addon_dir not in sys.path:
+    sys.path.insert(0, addon_dir)
+
+# Try to enable the addon
+try:
+    addon_utils.enable("blender_mcp_addon", default_set=True, persistent=True)
+except Exception as e:
+    # If enable fails, try loading it directly
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("blender_mcp_addon", addon_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.register()
+
+def start_server():
+    try:
+        bpy.ops.blendermcp.start_server()
+        print("BlenderMCP server started on port 9876")
+    except Exception as e:
+        print(f"Failed to start BlenderMCP: {{e}}")
+        # Fallback: start server directly
+        try:
+            from blender_mcp_addon import BlenderMCPServer
+            server = BlenderMCPServer()
+            server.start()
+            print("BlenderMCP server started (direct) on port 9876")
+        except Exception as e2:
+            print(f"Direct start also failed: {{e2}}")
+    return None
+
+bpy.app.timers.register(start_server, first_interval=2.0)
+print("Viblender: MCP addon loaded, server starting in 2s...")
+'''
+    fd, path = tempfile.mkstemp(suffix=".py", prefix="viblender_startup_")
+    with os.fdopen(fd, "w") as f:
+        f.write(script)
+    return path
+
+
+def launch_blender(
+    blender_path: str | None = None,
+    host: str = DEFAULT_HOST,
+    port: int = DEFAULT_PORT,
+    wait_for_connection: bool = True,
+    timeout: int = 30,
+) -> dict:
+    """Launch Blender with the MCP addon enabled and wait for connection.
+
+    Args:
+        blender_path: Path to Blender binary (auto-detected if None)
+        host: MCP server host
+        port: MCP server port
+        wait_for_connection: Block until MCP server is reachable
+        timeout: Max seconds to wait for connection
+
+    Returns:
+        {"status": "connected"|"launched"|"already_running", "blender_path": str, "pid": int}
+    """
+    global _blender_process
+
+    # Check if already running
+    if is_blender_mcp_running(host, port):
+        return {"status": "already_running", "blender_path": "", "pid": 0}
+
+    # Find Blender
+    blender = blender_path or find_blender()
+    if not blender:
+        raise FileNotFoundError(
+            "Blender not found. Install Blender or provide the path. "
+            "Checked: PATH, " + ", ".join(_BLENDER_SEARCH_PATHS)
+        )
+
+    # Find or create startup script
+    addon_path = find_mcp_addon()
+    if addon_path:
+        _ensure_addon_installed(addon_path)
+        startup_script = _create_startup_script(addon_path)
+    else:
+        existing_startup = find_mcp_startup()
+        if existing_startup:
+            startup_script = existing_startup
+        else:
+            raise FileNotFoundError(
+                "BlenderMCP addon not found. Place blender_mcp_addon.py in /tmp/ or project root."
+            )
+
+    # Launch Blender with the startup script
+    cmd = [blender, "--python", startup_script]
+    _blender_process = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    result = {
+        "status": "launched",
+        "blender_path": blender,
+        "pid": _blender_process.pid,
+    }
+
+    # Wait for MCP server to come up
+    if wait_for_connection:
+        start = time.time()
+        while time.time() - start < timeout:
+            if is_blender_mcp_running(host, port):
+                result["status"] = "connected"
+                return result
+            # Check if process died
+            if _blender_process.poll() is not None:
+                stdout = _blender_process.stdout.read().decode() if _blender_process.stdout else ""
+                stderr = _blender_process.stderr.read().decode() if _blender_process.stderr else ""
+                raise RuntimeError(
+                    f"Blender exited with code {_blender_process.returncode}.\n"
+                    f"stdout: {stdout[-500:]}\nstderr: {stderr[-500:]}"
+                )
+            time.sleep(1)
+        result["status"] = "launched"  # launched but connection not confirmed
+
+    return result
+
+
+def close_blender():
+    """Terminate the Blender process if we launched it."""
+    global _blender_process
+    if _blender_process and _blender_process.poll() is None:
+        _blender_process.terminate()
+        try:
+            _blender_process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            _blender_process.kill()
+    _blender_process = None
+    close_persistent()
+
+
+def get_connection_status(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> dict:
+    """Get the current connection status to Blender."""
+    running = is_blender_mcp_running(host, port)
+    blender_path = find_blender()
+    return {
+        "connected": running,
+        "blender_found": blender_path is not None,
+        "blender_path": blender_path or "",
+        "host": host,
+        "port": port,
+        "process_running": _blender_process is not None and _blender_process.poll() is None,
+    }
 
 
 def _send_raw(command: dict, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, timeout: int = TIMEOUT) -> dict:

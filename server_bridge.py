@@ -198,6 +198,11 @@ def _dispatch(action: str, params: dict) -> dict:
         "delete_object": _handle_delete_object,
         "delete_selected": _handle_delete_selected,
 
+        # Blender lifecycle
+        "launch_blender": _handle_launch_blender,
+        "close_blender": _handle_close_blender,
+        "blender_status": _handle_blender_status,
+
         # Query
         "search_designs": _handle_search_designs,
         "design_stats": _handle_design_stats,
@@ -805,6 +810,28 @@ str(names)
 """
     result = blender_bridge.send_command(code)
     return {"status": "deleted", "result": result}
+
+
+# --- Blender lifecycle handlers ---
+
+def _handle_launch_blender(params: dict) -> dict:
+    """Launch Blender with MCP addon and wait for connection."""
+    return blender_bridge.launch_blender(
+        blender_path=params.get("blender_path"),
+        wait_for_connection=params.get("wait", True),
+        timeout=params.get("timeout", 30),
+    )
+
+
+def _handle_close_blender(params: dict) -> dict:
+    """Terminate the Blender process."""
+    blender_bridge.close_blender()
+    return {"status": "closed"}
+
+
+def _handle_blender_status(params: dict) -> dict:
+    """Get Blender connection status."""
+    return blender_bridge.get_connection_status()
 
 
 # --- Event forwarding ---

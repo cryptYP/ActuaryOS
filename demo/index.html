@@ -288,6 +288,7 @@
     <div class="status">
       <span><span class="status-dot off" id="ws-dot"></span> Server</span>
       <span><span class="status-dot off" id="blender-dot"></span> Blender</span>
+      <button class="btn btn-sm" id="launch-blender-btn" onclick="launchBlender()" style="font-size:10px;padding:2px 8px;background:var(--accent);color:white;border:none;border-radius:4px;cursor:pointer;display:none">Launch Blender</button>
       <span id="fps-label" style="color:var(--text-dim)"></span>
     </div>
   </div>
@@ -498,10 +499,8 @@ function connect() {
   ws.onopen = () => {
     log("Connected to Viblender server", "success");
     document.getElementById("ws-dot").classList.replace("off", "on");
-    // Check blender by listing objects
-    sendAction("list_scene_objects").then(() => {
-      document.getElementById("blender-dot").classList.replace("off", "on");
-    });
+    // Check Blender connection status
+    checkBlenderStatus();
     refreshObjects();
   };
   ws.onmessage = (e) => {
@@ -538,6 +537,63 @@ function sendAction(action, params = {}) {
       if (pending[id]) { delete pending[id]; reject(new Error("Timeout")); }
     }, 120000);
   });
+}
+
+// --- Blender lifecycle ---
+async function checkBlenderStatus() {
+  try {
+    const status = await sendAction("blender_status");
+    const dot = document.getElementById("blender-dot");
+    const btn = document.getElementById("launch-blender-btn");
+    if (status.connected) {
+      dot.classList.replace("off", "on");
+      btn.style.display = "none";
+      log("Blender connected via MCP (port 9876)", "success");
+    } else {
+      dot.classList.replace("on", "off");
+      btn.style.display = "inline-block";
+      if (status.blender_found) {
+        log(`Blender found at ${status.blender_path} — click Launch to connect`, "warn");
+      } else {
+        log("Blender not found — install Blender to use 3D features", "error");
+        btn.textContent = "Blender Not Found";
+        btn.disabled = true;
+        btn.style.background = "var(--error)";
+      }
+    }
+  } catch(e) {
+    // Server not connected yet
+    document.getElementById("launch-blender-btn").style.display = "inline-block";
+  }
+}
+
+async function launchBlender() {
+  const btn = document.getElementById("launch-blender-btn");
+  btn.disabled = true;
+  btn.textContent = "Launching...";
+  btn.style.background = "var(--warning)";
+  log("Launching Blender with MCP addon...", "info");
+
+  try {
+    const result = await sendAction("launch_blender", { wait: true, timeout: 30 });
+    if (result.status === "connected" || result.status === "already_running") {
+      document.getElementById("blender-dot").classList.replace("off", "on");
+      btn.style.display = "none";
+      log(`Blender connected (${result.status}, PID: ${result.pid || 'existing'})`, "success");
+      refreshObjects();
+      captureViewport();
+    } else {
+      log(`Blender launched but connection not confirmed (PID: ${result.pid})`, "warn");
+      btn.textContent = "Retry";
+      btn.disabled = false;
+      btn.style.background = "var(--warning)";
+    }
+  } catch(e) {
+    log(`Failed to launch Blender: ${e.message}`, "error");
+    btn.textContent = "Retry Launch";
+    btn.disabled = false;
+    btn.style.background = "var(--error)";
+  }
 }
 
 // --- Actions ---

@@ -108,11 +108,29 @@
     padding: 8px 10px; background: var(--surface2); border-radius: 7px;
     margin-bottom: 4px; font-size: 12px; cursor: pointer;
     border: 1px solid transparent; transition: all 0.15s;
+    display: flex; align-items: center; gap: 8px;
   }
   .obj-item:hover { border-color: var(--accent); }
+  .obj-item .obj-info { flex: 1; min-width: 0; }
   .obj-item .name { font-weight: 500; }
   .obj-item .meta { color: var(--text-dim); font-size: 10px; margin-top: 2px; }
   .obj-item.selected { border-color: var(--accent); background: #1a1a30; }
+  .obj-item .obj-actions { display: flex; gap: 3px; flex-shrink: 0; opacity: 0; transition: opacity 0.15s; }
+  .obj-item:hover .obj-actions { opacity: 1; }
+  .obj-delete-btn {
+    width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--error); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 12px;
+    transition: all 0.15s;
+  }
+  .obj-delete-btn:hover { background: var(--error); color: white; border-color: var(--error); }
+  .obj-hide-btn {
+    width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-dim); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 10px;
+    transition: all 0.15s;
+  }
+  .obj-hide-btn:hover { border-color: var(--accent); color: var(--accent); }
 
   /* Log */
   .log {
@@ -418,7 +436,11 @@
     <!-- Right panel: Scene -->
     <div class="panel">
       <h2>Scene Objects</h2>
-      <button class="btn btn-secondary btn-sm" onclick="refreshObjects()" style="margin-bottom:10px">Refresh</button>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn btn-secondary btn-sm" onclick="refreshObjects()">Refresh</button>
+        <button class="btn btn-secondary btn-sm" onclick="deleteSelected()" style="color:var(--error)">Delete Selected</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearScene()" style="color:var(--error)">Clear All</button>
+      </div>
       <div id="object-list"></div>
 
       <hr class="divider">
@@ -557,9 +579,12 @@ async function refineScene() {
 async function clearScene() {
   await sendAction("clear_scene");
   log("Scene cleared", "success");
-  document.getElementById("object-list").innerHTML = "";
+  selectedObject = null;
+  document.getElementById("object-list").innerHTML = '<div style="color:var(--text-dim);font-size:12px">No mesh objects</div>';
+  document.getElementById("selected-info").innerHTML = '<span style="color:var(--text-dim)">Click an object to select</span>';
   document.getElementById("viewport-img").style.display = "none";
   document.getElementById("viewport-placeholder").style.display = "flex";
+  captureViewport();
 }
 
 async function quickOp(op) {
@@ -682,8 +707,14 @@ async function refreshObjects() {
     }
     list.innerHTML = objects.map(o => `
       <div class="obj-item ${o.name === selectedObject ? 'selected' : ''}" onclick="selectObject('${o.name}')">
-        <div class="name">${o.name}</div>
-        <div class="meta">pos: [${o.position.map(v=>v.toFixed(1)).join(", ")}] | scale: [${o.scale.map(v=>v.toFixed(1)).join(", ")}]</div>
+        <div class="obj-info">
+          <div class="name">${o.name}</div>
+          <div class="meta">pos: [${o.position.map(v=>v.toFixed(1)).join(", ")}] | scale: [${o.scale.map(v=>v.toFixed(1)).join(", ")}]</div>
+        </div>
+        <div class="obj-actions">
+          <button class="obj-hide-btn" onclick="event.stopPropagation(); toggleHideObject('${o.name}')" title="Hide/Show">&#128065;</button>
+          <button class="obj-delete-btn" onclick="event.stopPropagation(); deleteObject('${o.name}')" title="Delete">&times;</button>
+        </div>
       </div>
     `).join("");
   } catch (e) {
@@ -694,12 +725,82 @@ async function refreshObjects() {
 function selectObject(name) {
   selectedObject = name;
   document.getElementById("custom-target").value = name;
-  document.getElementById("selected-info").innerHTML = `<strong>${name}</strong> selected`;
+  document.getElementById("selected-info").innerHTML = `
+    <strong>${name}</strong> selected
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button class="btn btn-secondary btn-sm" onclick="deleteObject('${name}')" style="color:var(--error)">Delete</button>
+      <button class="btn btn-secondary btn-sm" onclick="toggleHideObject('${name}')">Hide</button>
+      <button class="btn btn-secondary btn-sm" onclick="duplicateObject('${name}')">Duplicate</button>
+      <button class="btn btn-secondary btn-sm" onclick="focusObject('${name}')">Focus</button>
+    </div>
+  `;
   // Update visual selection
   document.querySelectorAll(".obj-item").forEach(el => {
     el.classList.toggle("selected", el.querySelector(".name").textContent === name);
   });
+  // Also select in Blender
+  sendAction("execute_intent", { operation: "select", target: name, parameters: {} }).catch(() => {});
   log(`Selected: ${name}`, "info");
+}
+
+async function deleteObject(name) {
+  log(`Deleting ${name}...`, "info");
+  try {
+    await sendAction("delete_object", { name });
+    log(`${name} deleted`, "success");
+    if (selectedObject === name) {
+      selectedObject = null;
+      document.getElementById("selected-info").innerHTML = '<span style="color:var(--text-dim)">Click an object to select</span>';
+    }
+    refreshObjects();
+    captureViewport();
+  } catch(e) {
+    log(`Delete failed: ${e.message}`, "error");
+  }
+}
+
+async function deleteSelected() {
+  if (!selectedObject) { log("Select an object first", "warn"); return; }
+  await deleteObject(selectedObject);
+}
+
+async function toggleHideObject(name) {
+  try {
+    // Try hide first; if already hidden, show
+    await sendAction("execute_intent", { operation: "hide", target: name, parameters: {} });
+    log(`${name} visibility toggled`, "info");
+    captureViewport();
+  } catch(e) {
+    // If hide fails, try show
+    try {
+      await sendAction("execute_intent", { operation: "show", target: name, parameters: {} });
+      log(`${name} shown`, "info");
+      captureViewport();
+    } catch(e2) {
+      log(`Toggle visibility failed: ${e2.message}`, "error");
+    }
+  }
+}
+
+async function duplicateObject(name) {
+  try {
+    await sendAction("execute_intent", { operation: "duplicate", target: name, parameters: {} });
+    log(`${name} duplicated`, "success");
+    refreshObjects();
+    captureViewport();
+  } catch(e) {
+    log(`Duplicate failed: ${e.message}`, "error");
+  }
+}
+
+async function focusObject(name) {
+  try {
+    await sendAction("execute_intent", { operation: "focus_camera", target: name, parameters: {} });
+    log(`Focused on ${name}`, "info");
+    captureViewport();
+  } catch(e) {
+    log(`Focus failed: ${e.message}`, "error");
+  }
 }
 
 async function runCustomOp() {
@@ -820,13 +921,42 @@ async function sendVoiceInterim(transcript) {
 
 async function sendVoiceFinal(transcript) {
   try {
-    const result = await sendAction("voice_final", {
-      transcript: transcript.trim(),
-      selected_object: selectedObject,
-      scene_objects: getSceneObjectNames(),
-    });
-    handleVoiceResult(result);
-    // Refresh after final
+    // In "all" mode, fuse voice with active gesture + camera context
+    if (currentMode === "all" && (lastDetectedGesture || cameraActive)) {
+      const fuseParams = {
+        transcript: transcript.trim(),
+        selected_object: selectedObject,
+        scene_objects: getSceneObjectNames(),
+      };
+      if (lastDetectedGesture) {
+        fuseParams.gesture = lastDetectedGesture;
+        if (lastGestureLandmarks) {
+          fuseParams.landmarks = lastGestureLandmarks;
+        }
+      }
+      // Optionally include camera frame for visual context
+      if (cameraActive && captureForFusion) {
+        const video = document.getElementById("camera-video");
+        if (video.srcObject) {
+          const tc = document.createElement("canvas");
+          tc.width = video.videoWidth; tc.height = video.videoHeight;
+          tc.getContext("2d").drawImage(video, 0, 0);
+          fuseParams.camera_frame = tc.toDataURL("image/png").split(",")[1];
+        }
+      }
+      const result = await sendAction("multimodal_fuse", fuseParams);
+      handleVoiceResult(result);
+      if (result.fused) {
+        log(`Multimodal: fused ${result.modalities.join(" + ")}`, "info");
+      }
+    } else {
+      const result = await sendAction("voice_final", {
+        transcript: transcript.trim(),
+        selected_object: selectedObject,
+        scene_objects: getSceneObjectNames(),
+      });
+      handleVoiceResult(result);
+    }
     refreshObjects();
   } catch(e) {
     log(`Voice execution failed: ${e.message}`, "error");
@@ -1017,6 +1147,8 @@ function switchMode(mode) {
     nbBtn.style.display = "inline-flex";
     sketchBtn.style.display = "inline-flex";
     if (!cameraActive) toggleCamera();
+    // Auto-start voice if not already active
+    if (!voiceActive) { setTimeout(() => startVoice(), 500); }
   } else if (mode === "gesture") {
     cameraPanel.style.display = "block";
     voicePanel.style.display = "none";
@@ -1055,6 +1187,11 @@ let handsModel = null;
 let gestureOpsCount = 0;
 let lastGestureSent = 0;
 const GESTURE_THROTTLE_MS = 200;
+
+// Multimodal fusion state
+let lastDetectedGesture = null;
+let lastGestureLandmarks = null;
+let captureForFusion = true;  // include camera frame in multimodal fuse
 
 // MediaPipe Hands via CDN
 let mediapipeLoaded = false;
@@ -1171,14 +1308,21 @@ function initHandTracking(video) {
         const label = document.getElementById("gesture-label");
         const vpLabel = document.getElementById("gesture-viewport-label");
 
+        // Track gesture for multimodal fusion
+        lastDetectedGesture = gesture;
+        lastGestureLandmarks = gesture ? landmarks.map(l => ({x: l.x, y: l.y, z: l.z})) : null;
+
         if (gesture) {
           label.textContent = gesture;
           label.className = "gesture-badge detected";
           vpLabel.textContent = `Gesture: ${gesture}`;
           vpLabel.classList.add("show");
 
-          // Send to server for execution
-          sendGestureLandmarks(landmarks, handedness);
+          // In "all" mode, only send gestures to server when voice is NOT active
+          // (voice+gesture fusion is handled by multimodal_fuse on voice final)
+          if (currentMode !== "all" || !voiceActive) {
+            sendGestureLandmarks(landmarks, handedness);
+          }
         } else {
           label.textContent = "No gesture";
           label.className = "gesture-badge";

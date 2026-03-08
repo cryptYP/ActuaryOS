@@ -57,6 +57,18 @@ def _get_gesture_engine():
     return _gesture_engine
 
 
+# Multimodal inference engine singleton
+_multimodal_engine = None
+
+
+def _get_multimodal_engine():
+    global _multimodal_engine
+    if _multimodal_engine is None:
+        from tools.multimodal_inference import MultimodalInferenceEngine
+        _multimodal_engine = MultimodalInferenceEngine()
+    return _multimodal_engine
+
+
 async def handle_client(websocket):
     """Handle a single WebSocket client connection."""
     _clients.add(websocket)
@@ -178,6 +190,13 @@ def _dispatch(action: str, params: dict) -> dict:
         # Gesture recognition
         "gesture_landmarks": _handle_gesture_landmarks,
         "gesture_reset": _handle_gesture_reset,
+
+        # Multimodal fusion
+        "multimodal_fuse": _handle_multimodal_fuse,
+
+        # Direct object management
+        "delete_object": _handle_delete_object,
+        "delete_selected": _handle_delete_selected,
 
         # Query
         "search_designs": _handle_search_designs,
@@ -672,6 +691,120 @@ def _handle_gesture_reset(params: dict) -> dict:
     engine = _get_gesture_engine()
     engine.reset()
     return {"status": "reset"}
+
+
+# --- Multimodal fusion handler ---
+
+def _handle_multimodal_fuse(params: dict) -> dict:
+    """Fuse voice + gesture + camera context and execute the combined intent.
+
+    Expected params::
+
+        {
+            "transcript": str,           # voice transcript (may be empty)
+            "gesture": str | None,       # detected gesture name
+            "landmarks": [{x,y,z},...],  # 21 hand landmarks (optional)
+            "camera_frame": str | None,  # base64 camera frame (optional)
+            "selected_object": str | None,
+            "scene_objects": [...]
+        }
+    """
+    from tools.intent_adapter import execute_operation
+
+    engine = _get_multimodal_engine()
+    engine.set_context(
+        params.get("selected_object"),
+        params.get("scene_objects", []),
+    )
+
+    # Feed signals
+    transcript = params.get("transcript", "")
+    if transcript:
+        engine.update_voice(transcript, params.get("selected_object"),
+                           params.get("scene_objects", []))
+
+    gesture = params.get("gesture")
+    if gesture:
+        engine.update_gesture(gesture, params.get("landmarks"))
+
+    camera_frame = params.get("camera_frame")
+    if camera_frame:
+        engine.update_camera(camera_frame)
+
+    # Process fused context
+    operations = engine.process()
+
+    # Execute operations
+    executed = []
+    for op in operations:
+        # Special case: _build_scene from camera analysis
+        if op["operation"] == "_build_scene":
+            sg = op.get("parameters", {}).get("scene_graph")
+            if sg:
+                result = scene_builder.build_scene(sg)
+                executed.append({"operation": "build_scene", "status": "ok", "result": result})
+            continue
+
+        try:
+            result = execute_operation(
+                operation=op["operation"],
+                target=op.get("target"),
+                parameters=op.get("parameters", {}),
+            )
+            executed.append({
+                "operation": op["operation"],
+                "target": op.get("target"),
+                "status": "ok",
+                "result": result,
+            })
+        except Exception as e:
+            executed.append({
+                "operation": op["operation"],
+                "target": op.get("target"),
+                "status": "error",
+                "error": str(e),
+            })
+
+    return {
+        "operations_executed": executed,
+        "modalities": [m for m in ["voice", "gesture", "camera"]
+                       if params.get({"voice": "transcript", "gesture": "gesture", "camera": "camera_frame"}[m])],
+        "fused": len([m for m in ["voice", "gesture", "camera"]
+                      if params.get({"voice": "transcript", "gesture": "gesture", "camera": "camera_frame"}[m])]) > 1,
+    }
+
+
+# --- Direct object management handlers ---
+
+def _handle_delete_object(params: dict) -> dict:
+    """Delete a specific object by name — used by UI delete buttons."""
+    name = params.get("name", "")
+    if not name:
+        raise ValueError("delete_object requires a name")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{name}")
+if obj:
+    bpy.data.objects.remove(obj, do_unlink=True)
+    "{name} deleted"
+else:
+    "{name} not found"
+"""
+    result = blender_bridge.send_command(code)
+    bus.emit("object_deleted", {"name": name})
+    return {"status": "deleted", "name": name, "result": result}
+
+
+def _handle_delete_selected(params: dict) -> dict:
+    """Delete all currently selected objects."""
+    code = """
+import bpy
+names = [o.name for o in bpy.context.selected_objects]
+bpy.ops.object.delete(use_global=False)
+str(names)
+"""
+    result = blender_bridge.send_command(code)
+    return {"status": "deleted", "result": result}
 
 
 # --- Event forwarding ---

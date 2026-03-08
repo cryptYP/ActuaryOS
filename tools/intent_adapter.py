@@ -1,6 +1,6 @@
 """Intent adapter — translates Ashmit's ModelingOperation commands into Blender actions.
 
-Maps the VibeCAD IntentService operations (create_cube, move, rotate, scale,
+Maps the Viblender IntentService operations (create_cube, move, rotate, scale,
 extrude, boolean_subtract, set_material, etc.) into blender_bridge commands
 that execute in the live Blender scene.
 
@@ -17,7 +17,7 @@ import blender_bridge
 from event_bus import bus
 
 
-# All operations supported by the VibeCAD IntentService
+# All operations supported by the Viblender IntentService
 SUPPORTED_OPERATIONS = {
     # Primitives
     "create_cube", "create_cylinder", "create_sphere", "create_plane", "create_torus",
@@ -291,6 +291,9 @@ obj = bpy.data.objects.get("{target}")
 if obj:
     mod = obj.modifiers.new(name="Smooth", type='SMOOTH')
     mod.iterations = {iterations}
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
     bpy.ops.object.shade_smooth()
     "{target} smoothed"
 else:

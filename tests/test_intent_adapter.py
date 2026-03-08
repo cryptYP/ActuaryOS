@@ -1,4 +1,4 @@
-"""Tests for intent_adapter — VibeCAD ModelingOperation -> Blender bridge."""
+"""Tests for intent_adapter — Viblender ModelingOperation -> Blender bridge."""
 
 import os
 import sys

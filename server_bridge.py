@@ -33,6 +33,29 @@ from tools.live_render_tool import get_renderer
 # Connected clients
 _clients: set = set()
 
+# Voice inference engine singleton (lazily initialized)
+_voice_engine = None
+
+
+def _get_voice_engine():
+    global _voice_engine
+    if _voice_engine is None:
+        from tools.voice_inference import VoiceInferenceEngine
+        _voice_engine = VoiceInferenceEngine()
+    return _voice_engine
+
+
+# Gesture engine singleton (lazily initialized)
+_gesture_engine = None
+
+
+def _get_gesture_engine():
+    global _gesture_engine
+    if _gesture_engine is None:
+        from tools.gesture_engine import GestureEngine
+        _gesture_engine = GestureEngine()
+    return _gesture_engine
+
 
 async def handle_client(websocket):
     """Handle a single WebSocket client connection."""
@@ -136,10 +159,25 @@ def _dispatch(action: str, params: dict) -> dict:
         # Raw Blender command (escape hatch for frontend)
         "execute_code": _handle_execute_code,
 
-        # Intent execution (VibeCAD integration)
+        # Intent execution (Viblender integration)
         "execute_intent": _handle_execute_intent,
         "execute_intent_batch": _handle_execute_intent_batch,
         "list_scene_objects": _handle_list_scene_objects,
+
+        # Visual prompting
+        "visual_prompt": _handle_visual_prompt,
+        "camera_frame_analyze": _handle_camera_frame,
+        "sketch_to_3d": _handle_sketch_to_3d,
+        "nanobanana_edit": _handle_nanobanana_edit,
+
+        # Voice streaming
+        "voice_interim": _handle_voice_interim,
+        "voice_final": _handle_voice_final,
+        "voice_reset": _handle_voice_reset,
+
+        # Gesture recognition
+        "gesture_landmarks": _handle_gesture_landmarks,
+        "gesture_reset": _handle_gesture_reset,
 
         # Query
         "search_designs": _handle_search_designs,
@@ -381,10 +419,10 @@ def _handle_design_stats(params: dict) -> dict:
     return stats()
 
 
-# --- Intent execution (VibeCAD integration) ---
+# --- Intent execution (Viblender integration) ---
 
 def _handle_execute_intent(params: dict) -> dict:
-    """Execute a single ModelingOperation from VibeCAD's IntentService."""
+    """Execute a single ModelingOperation from Viblender's IntentService."""
     from tools.intent_adapter import execute_operation
     result = execute_operation(
         operation=params["operation"],
@@ -433,6 +471,209 @@ json.dumps(objects)
     return {"objects": result}
 
 
+# --- Visual prompting handlers ---
+
+def _handle_visual_prompt(params: dict) -> dict:
+    """Analyze an image with Gemini Vision and optionally build the resulting scene."""
+    from tools.visual_prompt_tool import analyze_image
+    result = analyze_image(
+        image_b64=params["image_b64"],
+        mode=params.get("mode", "generate"),
+        instruction=params.get("instruction", ""),
+    )
+    # If a scene_graph was returned, auto-build it in Blender
+    if "scene_graph" in result:
+        build_result = scene_builder.build_scene(result["scene_graph"])
+        result["build_status"] = "built"
+        result["build_result"] = build_result
+    return result
+
+
+def _handle_camera_frame(params: dict) -> dict:
+    """Analyze a live camera frame and optionally build detected scene."""
+    from tools.visual_prompt_tool import analyze_camera_frame
+    context = params.get("context") or {}
+    result = analyze_camera_frame(
+        frame_b64=params["frame_b64"],
+        context=context,
+    )
+    # If the analysis produced a scene_graph, auto-build it
+    nested = result.get("result", {})
+    if isinstance(nested, dict) and "scene_graph" in nested:
+        build_result = scene_builder.build_scene(nested["scene_graph"])
+        result["build_status"] = "built"
+        result["build_result"] = build_result
+    return result
+
+
+def _handle_sketch_to_3d(params: dict) -> dict:
+    """Convert a hand-drawn sketch to a 3D scene via Gemini Vision."""
+    from tools.visual_prompt_tool import sketch_to_3d
+    result = sketch_to_3d(sketch_b64=params["sketch_b64"])
+    if "scene_graph" in result:
+        build_result = scene_builder.build_scene(result["scene_graph"])
+        result["build_status"] = "built"
+        result["build_result"] = build_result
+    return result
+
+
+def _handle_nanobanana_edit(params: dict) -> dict:
+    """NanoBanana-enhanced visual editing — deep image analysis + Gemini for precise edits."""
+    from tools.visual_prompt_tool import nanobanana_enhanced_edit
+    from tools.intent_adapter import execute_operation
+
+    result = nanobanana_enhanced_edit(
+        image_b64=params["image_b64"],
+        instruction=params.get("instruction", ""),
+        current_viewport_b64=params.get("viewport_b64"),
+    )
+
+    # Execute any operations returned
+    executed = []
+    for op in result.get("operations", []):
+        try:
+            op_result = execute_operation(
+                operation=op["operation"],
+                target=op.get("target"),
+                parameters=op.get("parameters", {}),
+            )
+            executed.append({"operation": op["operation"], "status": "ok"})
+        except Exception as e:
+            executed.append({"operation": op["operation"], "status": "error", "error": str(e)})
+
+    result["executed"] = executed
+    return result
+
+
+# --- Voice streaming handlers ---
+
+def _handle_voice_interim(params: dict) -> dict:
+    """Process an interim (non-final) voice transcript through the inference engine."""
+    from tools.intent_adapter import execute_operation
+
+    engine = _get_voice_engine()
+    transcript = params["transcript"]
+
+    engine.set_context(
+        selected_object=params.get("selected_object"),
+        scene_objects=params.get("scene_objects", []),
+    )
+
+    operations = engine.process_continuous(transcript, is_final=False)
+
+    executed = []
+    for op in operations:
+        try:
+            result = execute_operation(
+                operation=op["operation"],
+                target=op.get("target"),
+                parameters=op.get("parameters", {}),
+            )
+            executed.append({"operation": op["operation"], "target": op.get("target"), "status": "ok", "result": result})
+        except Exception as e:
+            executed.append({"operation": op["operation"], "target": op.get("target"), "status": "error", "error": str(e)})
+
+    return {"operations_executed": executed, "transcript": transcript}
+
+
+def _handle_voice_final(params: dict) -> dict:
+    """Process a final voice transcript, execute operations, and reset engine state."""
+    from tools.intent_adapter import execute_operation
+
+    engine = _get_voice_engine()
+    transcript = params["transcript"]
+
+    engine.set_context(
+        selected_object=params.get("selected_object"),
+        scene_objects=params.get("scene_objects", []),
+    )
+
+    # process_continuous with is_final=True returns a list and auto-resets
+    operations = engine.process_continuous(transcript, is_final=True)
+
+    executed = []
+    for op in operations:
+        try:
+            op_result = execute_operation(
+                operation=op["operation"],
+                target=op.get("target"),
+                parameters=op.get("parameters", {}),
+            )
+            executed.append({"operation": op["operation"], "target": op.get("target"), "status": "ok", "result": op_result})
+        except Exception as e:
+            executed.append({"operation": op["operation"], "target": op.get("target"), "status": "error", "error": str(e)})
+
+    return {"operations_executed": executed, "transcript": transcript}
+
+
+def _handle_voice_reset(params: dict) -> dict:
+    """Reset the voice inference engine state."""
+    engine = _get_voice_engine()
+    engine.reset()
+    return {"status": "reset"}
+
+
+# --- Gesture recognition handlers ---
+
+def _handle_gesture_landmarks(params: dict) -> dict:
+    """Process hand landmarks from browser MediaPipe.
+
+    Expected params::
+
+        {
+            "landmarks": [{x, y, z}, ...],   # 21 MediaPipe hand landmarks
+            "handedness": "Left" | "Right",
+            "selected_object": str | None,
+            "scene_objects": ["Cube", "Sphere", ...]
+        }
+
+    Returns dict with executed operations and detected gesture info.
+    """
+    from tools.intent_adapter import execute_operation
+
+    engine = _get_gesture_engine()
+    engine.set_context(
+        params.get("selected_object"),
+        params.get("scene_objects", []),
+    )
+
+    operations = engine.process_landmarks(
+        params["landmarks"],
+        params.get("handedness", "Right"),
+    )
+
+    executed = []
+    for op in operations:
+        try:
+            result = execute_operation(
+                operation=op["operation"],
+                target=op.get("target"),
+                parameters=op.get("parameters", {}),
+            )
+            executed.append({
+                "operation": op["operation"],
+                "target": op.get("target"),
+                "status": "ok",
+                "result": result,
+            })
+        except Exception as e:
+            executed.append({
+                "operation": op["operation"],
+                "target": op.get("target"),
+                "status": "error",
+                "error": str(e),
+            })
+
+    return {"operations_executed": executed, "gesture_count": len(executed)}
+
+
+def _handle_gesture_reset(params: dict) -> dict:
+    """Reset the gesture engine tracking state."""
+    engine = _get_gesture_engine()
+    engine.reset()
+    return {"status": "reset"}
+
+
 # --- Event forwarding ---
 
 def _setup_event_forwarding():
@@ -443,6 +684,7 @@ def _setup_event_forwarding():
         "voice_command", "voice_agent_connected", "voice_agent_disconnected",
         "live_render_started", "live_render_stopped",
         "intent_executed",
+        "gesture_operation",
     ]
 
     for event_name in events_to_forward:

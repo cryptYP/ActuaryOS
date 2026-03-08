@@ -1,4 +1,4 @@
-"""Tests for vibecad_client — the async client for VibeCAD backend integration."""
+"""Tests for viblender_client — the async client for Viblender backend integration."""
 
 import os
 import sys
@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def test_client_init():
-    from vibecad_client import ViblenderClient
+    from viblender_client import ViblenderClient
     client = ViblenderClient("ws://localhost:9999")
     assert client.ws_url == "ws://localhost:9999"
     assert client._ws is None
@@ -16,13 +16,13 @@ def test_client_init():
 
 
 def test_client_default_url():
-    from vibecad_client import ViblenderClient
+    from viblender_client import ViblenderClient
     client = ViblenderClient()
     assert client.ws_url == "ws://localhost:8765"
 
 
 def test_client_not_connected_raises():
-    from vibecad_client import ViblenderClient
+    from viblender_client import ViblenderClient
     import asyncio
 
     client = ViblenderClient()
@@ -35,7 +35,7 @@ def test_client_not_connected_raises():
 
 
 def test_on_event_callback():
-    from vibecad_client import ViblenderClient
+    from viblender_client import ViblenderClient
     client = ViblenderClient()
     callback = lambda event, data: None
     client.on_event(callback)

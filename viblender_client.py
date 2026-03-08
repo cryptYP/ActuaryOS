@@ -1,8 +1,8 @@
-"""VibeCAD client — async client for Ashmit's FastAPI backend to connect to the Viblender
+"""Viblender client — async client for Ashmit's FastAPI backend to connect to the Viblender
 WebSocket server and execute intent operations in Blender.
 
 Usage in Ashmit's backend (apps/api/):
-    from vibecad_client import ViblenderClient
+    from viblender_client import ViblenderClient
 
     client = ViblenderClient("ws://localhost:8765")
     await client.connect()
@@ -39,7 +39,7 @@ except ImportError:
 class ViblenderClient:
     """Async WebSocket client that connects to the Viblender server bridge.
 
-    Designed to be imported by the VibeCAD FastAPI backend.
+    Designed to be imported by the Viblender FastAPI backend.
     """
 
     def __init__(self, ws_url: str = "ws://localhost:8765"):
@@ -117,12 +117,12 @@ class ViblenderClient:
         return await asyncio.wait_for(future, timeout=60)
 
     # ------------------------------------------------------------------
-    # Intent execution (for VibeCAD IntentService)
+    # Intent execution (for Viblender IntentService)
     # ------------------------------------------------------------------
 
     async def execute_intent(self, operation: str, target: str | None,
                              parameters: dict) -> dict:
-        """Execute a ModelingOperation from the VibeCAD IntentService.
+        """Execute a ModelingOperation from the Viblender IntentService.
 
         This is the primary method Ashmit's backend calls after intent approval.
         """
@@ -233,6 +233,47 @@ class ViblenderClient:
     def on_event(self, callback: Callable) -> None:
         """Register a callback for real-time events (object_moved, voice_command, etc.)."""
         self._event_callback = callback
+
+    # ------------------------------------------------------------------
+    # Visual prompting
+    # ------------------------------------------------------------------
+
+    async def visual_prompt(self, image_b64: str, mode: str = "generate",
+                            instruction: str = "") -> dict:
+        """Analyze an image with Gemini Vision and generate/edit a 3D scene.
+
+        Args:
+            image_b64: Base64-encoded image (PNG/JPEG)
+            mode: "generate" (image->3D), "edit" (reference editing),
+                  "sketch" (sketch->model), "recognize" (identify objects)
+            instruction: Optional text instruction to accompany the image
+        """
+        return await self._send("visual_prompt", {
+            "image_b64": image_b64,
+            "mode": mode,
+            "instruction": instruction,
+        })
+
+    async def analyze_camera_frame(self, frame_b64: str,
+                                   context: dict = None) -> dict:
+        """Analyze a live camera frame for real-time visual interaction.
+
+        Args:
+            frame_b64: Base64-encoded camera frame
+            context: Optional dict with voice_transcript, selected_object, etc.
+        """
+        return await self._send("camera_frame_analyze", {
+            "frame_b64": frame_b64,
+            "context": context or {},
+        })
+
+    async def sketch_to_3d(self, sketch_b64: str) -> dict:
+        """Convert a hand-drawn sketch to a 3D scene via Gemini Vision.
+
+        Args:
+            sketch_b64: Base64-encoded image of a hand-drawn sketch
+        """
+        return await self._send("sketch_to_3d", {"sketch_b64": sketch_b64})
 
     # ------------------------------------------------------------------
     # Tools

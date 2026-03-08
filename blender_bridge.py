@@ -386,9 +386,64 @@ def close_persistent():
         _persistent_sock = None
 
 
+def _wrap_script(bpy_script: str) -> str:
+    """Wrap bare string/expression lines in print() so MCP addon captures them.
+
+    The BlenderMCP addon's execute_code uses exec() + redirect_stdout, so bare
+    expressions like '"Cube created"' don't produce output. We find all lines
+    that look like standalone expressions and wrap them in print().
+    """
+    _SKIP_PREFIXES = (
+        "if ", "else", "elif ", "for ", "while ", "def ", "class ",
+        "try", "except", "finally", "with ", "return ", "raise ",
+        "import ", "from ", "pass", "break", "continue", "yield",
+        "print(", "#", "@",
+    )
+
+    lines = bpy_script.split("\n")
+    result = []
+    for line in lines:
+        stripped = line.lstrip()
+        if not stripped:
+            result.append(line)
+            continue
+
+        # Skip control flow, imports, prints, comments, assignments
+        if stripped.startswith(_SKIP_PREFIXES):
+            result.append(line)
+            continue
+
+        # Skip assignments (but not == comparisons or = inside strings/f-strings)
+        # Only check for = before any quote or brace
+        before_quote = stripped.split('"')[0].split("'")[0].split("{")[0].split("#")[0]
+        if "=" in before_quote and "==" not in before_quote and "!=" not in before_quote:
+            result.append(line)
+            continue
+
+        # Skip function/method calls that aren't bare expressions we care about
+        # We want to wrap: "string literal", str(...), f"...", variable_name
+        # But NOT: bpy.ops.something(), obj.method(), etc.
+        # Detect bare expressions: strings, f-strings, str(), json.dumps()
+        first_char = stripped[0]
+        is_expr = (
+            first_char in ('"', "'")
+            or (first_char == 'f' and len(stripped) > 1 and stripped[1] in ('"', "'"))
+            or stripped.startswith("str(")
+            or stripped.startswith("json.dumps(")
+        )
+        if is_expr:
+            indent = line[:len(line) - len(stripped)]
+            result.append(f"{indent}print({stripped})")
+        else:
+            result.append(line)
+
+    return "\n".join(result)
+
+
 def send_command(bpy_script: str) -> dict:
     """Execute arbitrary bpy Python code inside Blender and return the result."""
-    result = _send_raw({"type": "execute_code", "params": {"code": bpy_script}})
+    wrapped = _wrap_script(bpy_script)
+    result = _send_raw({"type": "execute_code", "params": {"code": wrapped}})
     if result.get("status") == "error":
         raise RuntimeError(f"Blender error: {result.get('message', 'unknown')}")
     return result
@@ -400,9 +455,6 @@ def clear_scene() -> dict:
 import bpy
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
-
-# Also purge orphan data
-bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 "Scene cleared"
 """)
 

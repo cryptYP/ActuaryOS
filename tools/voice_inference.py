@@ -84,6 +84,7 @@ def _op(operation: str, target: str | None = None, **params) -> dict:
 
 def _make_create(match: re.Match, ctx: dict) -> dict:
     shape = match.group("shape").strip().lower()
+    color = match.group("color")
     # Normalize synonyms
     shape_map = {
         "cube": "create_cube",
@@ -100,7 +101,9 @@ def _make_create(match: re.Match, ctx: dict) -> dict:
     }
     op = shape_map.get(shape)
     if op is None:
-        return _op("create_cube")
+        op = "create_cube"
+    if color:
+        return _op(op, color=color.strip().lower())
     return _op(op)
 
 
@@ -332,9 +335,11 @@ def _make_scale_amount(match: re.Match, ctx: dict) -> dict:
 
 # Compiled pattern table — order matters (first match wins).
 _VOICE_PATTERNS: list[tuple[re.Pattern, Any]] = [
-    # Primitives
+    # Primitives (with optional color adjective like "add a red cube")
     (re.compile(
-        r"\b(?:add|create|make|place|spawn|insert|put)\s+(?:a\s+)?(?P<shape>"
+        r"\b(?:add|create|make|place|spawn|insert|put)\s+(?:a\s+)?(?:(?P<color>"
+        + _COLOR_NAMES +
+        r")\s+)?(?P<shape>"
         r"cube|box|sphere|ball|cylinder|tube|torus|donut|ring|plane|floor)\b",
         re.IGNORECASE,
     ), _make_create),

@@ -33,6 +33,17 @@ SUPPORTED_OPERATIONS = {
     "make_softer", "make_more_angular", "simplify_form_language",
     # Materials
     "set_material", "set_finish", "set_color", "set_colorway", "apply_studio_lighting",
+    # Selection
+    "select", "deselect_all", "select_all",
+    # Visibility
+    "hide", "show", "show_all",
+    # Scene management
+    "clear_scene", "delete", "rename",
+    "reset_transform", "snap_to_ground", "center_origin",
+    # Camera / viewport
+    "focus_camera", "toggle_wireframe",
+    # History
+    "undo", "redo",
     # Targeting
     "target_by_semantic_label", "target_by_region", "target_by_recent_reference",
     # Semantic
@@ -606,6 +617,261 @@ else:
 
 
 # ---------------------------------------------------------------------------
+# Selection, visibility, scene management, camera handlers
+# ---------------------------------------------------------------------------
+
+def _handle_select(target: str | None, params: dict) -> dict:
+    name = target or params.get("name", "")
+    if not name:
+        raise ValueError("Select requires a target object name")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{name}")
+if obj:
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    "{name} selected"
+else:
+    "{name} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_deselect_all(target: str | None, params: dict) -> dict:
+    return blender_bridge.send_command("import bpy; bpy.ops.object.select_all(action='DESELECT'); 'deselected all'")
+
+
+def _handle_select_all(target: str | None, params: dict) -> dict:
+    return blender_bridge.send_command("""
+import bpy
+bpy.ops.object.select_all(action='SELECT')
+if bpy.context.selected_objects:
+    bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+str(len(bpy.context.selected_objects)) + " objects selected"
+""")
+
+
+def _handle_hide(target: str | None, params: dict) -> dict:
+    if not target:
+        raise ValueError("Hide requires a target object")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    obj.hide_set(True)
+    obj.hide_viewport = True
+    "{target} hidden"
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_show(target: str | None, params: dict) -> dict:
+    if not target:
+        raise ValueError("Show requires a target object")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    obj.hide_set(False)
+    obj.hide_viewport = False
+    "{target} shown"
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_show_all(target: str | None, params: dict) -> dict:
+    return blender_bridge.send_command("""
+import bpy
+count = 0
+for obj in bpy.data.objects:
+    if obj.hide_viewport or obj.hide_get():
+        obj.hide_set(False)
+        obj.hide_viewport = False
+        count += 1
+str(count) + " objects revealed"
+""")
+
+
+def _handle_delete(target: str | None, params: dict) -> dict:
+    if not target:
+        # Delete all selected objects
+        return blender_bridge.send_command("""
+import bpy
+names = [o.name for o in bpy.context.selected_objects]
+bpy.ops.object.delete(use_global=False)
+str(names) + " deleted"
+""")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    bpy.data.objects.remove(obj, do_unlink=True)
+    "{target} deleted"
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_rename(target: str | None, params: dict) -> dict:
+    new_name = params.get("name", "")
+    if not target or not new_name:
+        raise ValueError("Rename requires a target and new name")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    old = obj.name
+    obj.name = "{new_name}"
+    old + " renamed to " + obj.name
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_clear_scene(target: str | None, params: dict) -> dict:
+    blender_bridge.clear_scene()
+    return {"status": "ok", "result": "Scene cleared"}
+
+
+def _handle_undo(target: str | None, params: dict) -> dict:
+    blender_bridge.send_command("import bpy; bpy.ops.ed.undo()")
+    return {"status": "ok", "result": "Undone"}
+
+
+def _handle_redo(target: str | None, params: dict) -> dict:
+    blender_bridge.send_command("import bpy; bpy.ops.ed.redo()")
+    return {"status": "ok", "result": "Redone"}
+
+
+def _handle_reset_transform(target: str | None, params: dict) -> dict:
+    if not target:
+        raise ValueError("Reset transform requires a target object")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    obj.location = (0, 0, 0)
+    obj.rotation_euler = (0, 0, 0)
+    obj.scale = (1, 1, 1)
+    "{target} transform reset"
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_snap_to_ground(target: str | None, params: dict) -> dict:
+    if not target:
+        raise ValueError("Snap to ground requires a target object")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    # Calculate bounding box bottom in world space
+    bbox = [obj.matrix_world @ (obj.bound_box[i][0:3] and __import__('mathutils').Vector(obj.bound_box[i])) for i in range(8)]
+    min_z = min(v.z for v in bbox)
+    obj.location.z -= min_z
+    "{target} snapped to ground"
+else:
+    "{target} not found"
+"""
+    # Simpler approach that's more reliable
+    code = f"""
+import bpy
+from mathutils import Vector
+obj = bpy.data.objects.get("{target}")
+if obj:
+    bbox_corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+    min_z = min(c.z for c in bbox_corners)
+    obj.location.z -= min_z
+    "{target} snapped to ground"
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_center_origin(target: str | None, params: dict) -> dict:
+    if not target:
+        raise ValueError("Center origin requires a target object")
+    code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.origin_set(type='ORIGIN_CENTER_OF_MASS', center='MEDIAN')
+    "{target} origin centered"
+else:
+    "{target} not found"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_focus_camera(target: str | None, params: dict) -> dict:
+    if target:
+        code = f"""
+import bpy
+obj = bpy.data.objects.get("{target}")
+if obj:
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            override = bpy.context.copy()
+            override['area'] = area
+            override['region'] = area.regions[-1]
+            with bpy.context.temp_override(**override):
+                bpy.ops.view3d.view_selected()
+            break
+    "{target} focused"
+else:
+    "{target} not found"
+"""
+    else:
+        code = """
+import bpy
+for area in bpy.context.screen.areas:
+    if area.type == 'VIEW_3D':
+        override = bpy.context.copy()
+        override['area'] = area
+        override['region'] = area.regions[-1]
+        with bpy.context.temp_override(**override):
+            bpy.ops.view3d.view_all()
+        break
+"viewport framed all"
+"""
+    return blender_bridge.send_command(code)
+
+
+def _handle_toggle_wireframe(target: str | None, params: dict) -> dict:
+    code = """
+import bpy
+for area in bpy.context.screen.areas:
+    if area.type == 'VIEW_3D':
+        for space in area.spaces:
+            if space.type == 'VIEW_3D':
+                if space.shading.type == 'WIREFRAME':
+                    space.shading.type = 'SOLID'
+                else:
+                    space.shading.type = 'WIREFRAME'
+                break
+        break
+"wireframe toggled"
+"""
+    return blender_bridge.send_command(code)
+
+
+# ---------------------------------------------------------------------------
 # Handler registry
 # ---------------------------------------------------------------------------
 
@@ -641,6 +907,27 @@ _OPERATION_HANDLERS = {
     "set_color": _handle_set_color,
     "set_colorway": _handle_set_colorway,
     "apply_studio_lighting": _handle_apply_studio_lighting,
+    # Selection
+    "select": _handle_select,
+    "deselect_all": _handle_deselect_all,
+    "select_all": _handle_select_all,
+    # Visibility
+    "hide": _handle_hide,
+    "show": _handle_show,
+    "show_all": _handle_show_all,
+    # Scene management
+    "clear_scene": _handle_clear_scene,
+    "delete": _handle_delete,
+    "rename": _handle_rename,
+    "reset_transform": _handle_reset_transform,
+    "snap_to_ground": _handle_snap_to_ground,
+    "center_origin": _handle_center_origin,
+    # Camera / viewport
+    "focus_camera": _handle_focus_camera,
+    "toggle_wireframe": _handle_toggle_wireframe,
+    # History
+    "undo": _handle_undo,
+    "redo": _handle_redo,
     # Targeting
     "target_by_semantic_label": _handle_target_by_semantic_label,
     "target_by_region": _handle_target_by_region,

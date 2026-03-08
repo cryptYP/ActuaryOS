@@ -188,6 +188,148 @@ def _make_clear(_match: re.Match, ctx: dict) -> dict:
     return _op("clear_scene")
 
 
+def _make_select(match: re.Match, ctx: dict) -> dict:
+    name = match.group("name").strip()
+    return _op("select", target=name)
+
+
+def _make_deselect(_match: re.Match, ctx: dict) -> dict:
+    return _op("deselect_all")
+
+
+def _make_select_all(_match: re.Match, ctx: dict) -> dict:
+    return _op("select_all")
+
+
+def _make_hide(match: re.Match, ctx: dict) -> dict:
+    return _op("hide", target=ctx.get("selected_object"))
+
+
+def _make_show(match: re.Match, ctx: dict) -> dict:
+    return _op("show", target=ctx.get("selected_object"))
+
+
+def _make_show_all(_match: re.Match, ctx: dict) -> dict:
+    return _op("show_all")
+
+
+def _make_rename(match: re.Match, ctx: dict) -> dict:
+    new_name = match.group("name").strip()
+    return _op("rename", target=ctx.get("selected_object"), name=new_name)
+
+
+def _make_focus(_match: re.Match, ctx: dict) -> dict:
+    return _op("focus_camera", target=ctx.get("selected_object"))
+
+
+def _make_wireframe(_match: re.Match, ctx: dict) -> dict:
+    return _op("toggle_wireframe")
+
+
+def _make_studio_light(_match: re.Match, ctx: dict) -> dict:
+    return _op("apply_studio_lighting")
+
+
+def _make_material(match: re.Match, ctx: dict) -> dict:
+    mat = match.group("mat").strip().lower().replace(" ", "_")
+    return _op("set_material", target=ctx.get("selected_object"), material=mat)
+
+
+def _make_metallic(_match: re.Match, ctx: dict) -> dict:
+    return _op("set_material", target=ctx.get("selected_object"),
+               metallic=1.0, roughness=0.2)
+
+
+def _make_matte(_match: re.Match, ctx: dict) -> dict:
+    return _op("set_material", target=ctx.get("selected_object"),
+               metallic=0.0, roughness=0.9)
+
+
+def _make_glossy(_match: re.Match, ctx: dict) -> dict:
+    return _op("set_material", target=ctx.get("selected_object"),
+               metallic=0.0, roughness=0.05)
+
+
+def _make_transparent(_match: re.Match, ctx: dict) -> dict:
+    return _op("set_material", target=ctx.get("selected_object"),
+               metallic=0.0, roughness=0.1, color=[1.0, 1.0, 1.0, 0.3])
+
+
+def _make_hollow(match: re.Match, ctx: dict) -> dict:
+    return _op("hollow", target=ctx.get("selected_object"), thickness=0.1)
+
+
+def _make_boolean_subtract(match: re.Match, ctx: dict) -> dict:
+    other = match.group("other").strip()
+    return _op("boolean_subtract", target=ctx.get("selected_object"), other=other)
+
+
+def _make_boolean_union(match: re.Match, ctx: dict) -> dict:
+    other = match.group("other").strip()
+    return _op("boolean_union", target=ctx.get("selected_object"), other=other)
+
+
+def _make_array(match: re.Match, ctx: dict) -> dict:
+    try:
+        count = int(match.group("count"))
+    except (IndexError, ValueError):
+        count = 3
+    return _op("duplicate_array", target=ctx.get("selected_object"), count=count)
+
+
+def _make_inset(_match: re.Match, ctx: dict) -> dict:
+    return _op("inset", target=ctx.get("selected_object"), thickness=0.1)
+
+
+def _make_taper(_match: re.Match, ctx: dict) -> dict:
+    return _op("taper", target=ctx.get("selected_object"), factor=0.5)
+
+
+def _make_reset_transform(_match: re.Match, ctx: dict) -> dict:
+    return _op("reset_transform", target=ctx.get("selected_object"))
+
+
+def _make_snap_to_ground(_match: re.Match, ctx: dict) -> dict:
+    return _op("snap_to_ground", target=ctx.get("selected_object"))
+
+
+def _make_center_origin(_match: re.Match, ctx: dict) -> dict:
+    return _op("center_origin", target=ctx.get("selected_object"))
+
+
+def _make_move_to_center(_match: re.Match, ctx: dict) -> dict:
+    return _op("move", target=ctx.get("selected_object"),
+               delta=[0, 0, 0], absolute=True)
+
+
+def _make_rotate_angle(match: re.Match, ctx: dict) -> dict:
+    angle = int(match.group("angle"))
+    axis = match.group("axis").strip().lower() if match.groupdict().get("axis") else "z"
+    angles = [0, 0, 0]
+    axis_idx = {"x": 0, "y": 1, "z": 2}.get(axis, 2)
+    angles[axis_idx] = angle
+    return _op("rotate", target=ctx.get("selected_object"), angles=angles)
+
+
+def _make_move_amount(match: re.Match, ctx: dict) -> dict:
+    try:
+        amount = float(match.group("amount"))
+    except (IndexError, ValueError):
+        amount = 1.0
+    direction = match.group("dir").strip().lower()
+    vec = _DIRECTION_VECTORS.get(direction, [0.0, 0.0, 1.0])
+    delta = [v * amount for v in vec]
+    return _op("move", target=ctx.get("selected_object"), delta=delta)
+
+
+def _make_scale_amount(match: re.Match, ctx: dict) -> dict:
+    try:
+        factor = float(match.group("factor"))
+    except (IndexError, ValueError):
+        factor = 2.0
+    return _op("scale", target=ctx.get("selected_object"), factor=factor)
+
+
 # Compiled pattern table — order matters (first match wins).
 _VOICE_PATTERNS: list[tuple[re.Pattern, Any]] = [
     # Primitives
@@ -229,7 +371,13 @@ _VOICE_PATTERNS: list[tuple[re.Pattern, Any]] = [
         re.IGNORECASE,
     ), _make_color),
 
-    # Delete / remove
+    # Delete everything (must come before single delete)
+    (re.compile(
+        r"\b(?:delete|remove|erase)\s+(?:everything|all|all\s+objects)\b",
+        re.IGNORECASE,
+    ), _make_clear),
+
+    # Delete / remove single object
     (re.compile(
         r"\b(?:delete|remove|destroy|erase|get rid of)\s*(?:it|that|this)?\b",
         re.IGNORECASE,
@@ -247,8 +395,60 @@ _VOICE_PATTERNS: list[tuple[re.Pattern, Any]] = [
     (re.compile(r"\bundo\b", re.IGNORECASE), _make_undo),
     (re.compile(r"\bredo\b", re.IGNORECASE), _make_redo),
 
-    # Clear scene
-    (re.compile(r"\bclear\s+(?:everything|scene|all)\b", re.IGNORECASE), _make_clear),
+    # Clear scene — many natural phrasings
+    (re.compile(r"\b(?:clear|clean|wipe|reset|empty|nuke)\s+(?:the\s+)?(?:everything|scene|all|canvas|workspace|screen|viewport|board)\b", re.IGNORECASE), _make_clear),
+    (re.compile(r"\bstart\s+(?:over|fresh|from\s+scratch|again)\b", re.IGNORECASE), _make_clear),
+
+    # Select (specific patterns before general)
+    (re.compile(r"\bdeselect\s+(?:everything|all)\b", re.IGNORECASE), _make_deselect),
+    (re.compile(r"\bselect\s+all\b", re.IGNORECASE), _make_select_all),
+    (re.compile(r"\bselect\s+(?:the\s+)?(?P<name>\w+)\b", re.IGNORECASE), _make_select),
+
+    # Hide / show (show_all must come before show)
+    (re.compile(r"\bhide\s+(?:it|that|this|the\s+\w+)?\b", re.IGNORECASE), _make_hide),
+    (re.compile(r"\b(?:show|unhide|reveal)\s+(?:everything|all)\b", re.IGNORECASE), _make_show_all),
+    (re.compile(r"\b(?:show|unhide|reveal)\s+(?:it|that|this|the\s+\w+)?\b", re.IGNORECASE), _make_show),
+
+    # Rename
+    (re.compile(r"\brename\s+(?:it\s+|that\s+|this\s+)?(?:to\s+)?(?P<name>\w+)\b", re.IGNORECASE), _make_rename),
+
+    # Camera / viewport
+    (re.compile(r"\b(?:focus|zoom\s+to|frame|look\s+at)\s+(?:it|that|this|the\s+\w+|selected)?\b", re.IGNORECASE), _make_focus),
+    (re.compile(r"\btoggle\s+wireframe\b", re.IGNORECASE), _make_wireframe),
+    (re.compile(r"\b(?:show|switch\s+to)\s+wireframe\b", re.IGNORECASE), _make_wireframe),
+
+    # Lighting
+    (re.compile(r"\b(?:add|apply|set\s+up|turn\s+on)\s+(?:studio\s+)?light(?:s|ing)?\b", re.IGNORECASE), _make_studio_light),
+
+    # Materials by name
+    (re.compile(r"\b(?:apply|use|set)\s+(?:a\s+)?(?P<mat>brushed\s+aluminum|matte\s+black|glossy\s+white|wood\s+oak|concrete|glass|rubber|copper|marble|steel|chrome|plastic)\s*(?:material)?\b", re.IGNORECASE), _make_material),
+    (re.compile(r"\bmake\s+(?:it\s+|that\s+)?metallic\b", re.IGNORECASE), _make_metallic),
+    (re.compile(r"\bmake\s+(?:it\s+|that\s+)?matte\b", re.IGNORECASE), _make_matte),
+    (re.compile(r"\bmake\s+(?:it\s+|that\s+)?(?:glossy|shiny)\b", re.IGNORECASE), _make_glossy),
+    (re.compile(r"\bmake\s+(?:it\s+|that\s+)?(?:transparent|see\s+through|glass(?:y)?)\b", re.IGNORECASE), _make_transparent),
+
+    # Mesh ops with natural language
+    (re.compile(r"\b(?:make\s+(?:it\s+)?hollow|hollow\s+(?:it|that|this)\s*(?:out)?)\b", re.IGNORECASE), _make_hollow),
+    (re.compile(r"\bsubtract\s+(?:the\s+)?(?P<other>\w+)\b", re.IGNORECASE), _make_boolean_subtract),
+    (re.compile(r"\b(?:combine|merge|union)\s+(?:with\s+)?(?:the\s+)?(?P<other>\w+)\b", re.IGNORECASE), _make_boolean_union),
+    (re.compile(r"\b(?:array|repeat|copy)\s+(?:it\s+)?(?P<count>\d+)\s+times\b", re.IGNORECASE), _make_array),
+    (re.compile(r"\binset\s*(?:it|that|this|faces?)?\b", re.IGNORECASE), _make_inset),
+    (re.compile(r"\btaper\s*(?:it|that|this)?\b", re.IGNORECASE), _make_taper),
+
+    # Transform helpers
+    (re.compile(r"\breset\s+(?:the\s+)?(?:transform|position|rotation|scale)\b", re.IGNORECASE), _make_reset_transform),
+    (re.compile(r"\bsnap\s+(?:it\s+)?(?:to\s+)?(?:the\s+)?(?:ground|floor)\b", re.IGNORECASE), _make_snap_to_ground),
+    (re.compile(r"\bcenter\s+(?:the\s+)?origin\b", re.IGNORECASE), _make_center_origin),
+    (re.compile(r"\b(?:move|put|place)\s+(?:it\s+)?(?:at|to|in)\s+(?:the\s+)?(?:center|origin|middle)\b", re.IGNORECASE), _make_move_to_center),
+
+    # Rotate with specific angle
+    (re.compile(r"\brotate\s+(?:it\s+)?(?P<angle>\d+)\s*(?:degrees?)?\s*(?:on\s+)?(?:the\s+)?(?P<axis>[xyz])?\b", re.IGNORECASE), _make_rotate_angle),
+
+    # Move with amount
+    (re.compile(r"\b(?:move|push|shift)\s+(?:it\s+)?(?P<amount>\d+(?:\.\d+)?)\s*(?:meters?\s+)?(?P<dir>up|down|left|right|forward|forwards|back|backward|backwards)\b", re.IGNORECASE), _make_move_amount),
+
+    # Scale with factor
+    (re.compile(r"\bscale\s+(?:it\s+)?(?:by\s+)?(?:a\s+factor\s+of\s+)?(?P<factor>\d+(?:\.\d+)?)\b", re.IGNORECASE), _make_scale_amount),
 ]
 
 
@@ -259,10 +459,22 @@ _VOICE_PATTERNS: list[tuple[re.Pattern, Any]] = [
 _GEMINI_PARSE_PROMPT = """You are a voice-to-3D command parser. The user spoke the following command
 while designing a 3D scene in Blender. Parse it into a list of operations.
 
-Available operations: create_cube, create_sphere, create_cylinder, create_torus, create_plane,
-move, rotate, scale, mirror, duplicate, duplicate_array, extrude, inset, bevel, taper, smooth,
-subdivide, boolean_union, boolean_subtract, hollow, set_material, set_finish, set_color,
-set_colorway, apply_studio_lighting, semantic_edit, delete.
+Available operations:
+  Primitives: create_cube, create_sphere, create_cylinder, create_torus, create_plane
+  Transforms: move (delta=[x,y,z] or absolute=true), rotate (angles=[rx,ry,rz] in degrees),
+    scale (factor=float), mirror (axis="x"|"y"|"z"), duplicate, duplicate_array (count=int)
+  Mesh: extrude (amount=float), inset (thickness=float), bevel (width=float, segments=int),
+    taper (factor=float), smooth, subdivide (levels=int)
+  Booleans: boolean_union (other="name"), boolean_subtract (other="name"), hollow (thickness=float)
+  Materials: set_material (material="name" or metallic/roughness floats), set_color (color="name"),
+    set_finish, set_colorway, apply_studio_lighting
+  Selection: select (target="name"), deselect_all, select_all
+  Visibility: hide (target="name"), show (target="name"), show_all
+  Scene: clear_scene, delete, rename (name="new_name"),
+    reset_transform, snap_to_ground, center_origin
+  Camera: focus_camera (target="name"), toggle_wireframe
+  History: undo, redo
+  AI: semantic_edit (instruction="description of desired change")
 
 Current scene context:
 - Selected object: {selected_object}
@@ -387,11 +599,14 @@ class VoiceInferenceEngine:
                         ctx["selected_object"] = shape
 
                     # Backfill target for ops that need one but got None
-                    if op.get("target") is None and op["operation"] not in (
+                    _NO_TARGET_OPS = {
                         "create_cube", "create_sphere", "create_cylinder",
                         "create_torus", "create_plane", "clear_scene",
                         "undo", "redo", "apply_studio_lighting",
-                    ):
+                        "deselect_all", "select_all", "show_all",
+                        "toggle_wireframe", "focus_camera",
+                    }
+                    if op.get("target") is None and op["operation"] not in _NO_TARGET_OPS:
                         op["target"] = ctx.get("selected_object")
 
         self._last_process_ms = (time.perf_counter() - t0) * 1000.0

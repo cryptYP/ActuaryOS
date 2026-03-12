@@ -1,0 +1,63 @@
+#
+# Anchor.toml — gethr Solana program configuration
+#
+# To generate real program IDs, run:
+#   solana-keygen grind --starts-with Esc:1    # for escrow
+#   solana-keygen grind --starts-with Lnd:1    # for lending
+#   solana-keygen grind --starts-with Set:1    # for settlement
+#   solana-keygen grind --starts-with Kyc:1    # for kyc_gate
+#
+# Or use the deploy script:
+#   ./scripts/deploy.sh --cluster devnet
+#
+
+[features]
+seeds = false
+skip-lint = false
+
+# ── Localnet (solana-test-validator) ──────────────────────────────────
+[programs.localnet]
+gethr_escrow = "Esc1111111111111111111111111111111111111111"
+gethr_lending = "Lnd1111111111111111111111111111111111111111"
+gethr_settlement = "Set1111111111111111111111111111111111111111"
+gethr_kyc_gate = "Kyc1111111111111111111111111111111111111111"
+
+# ── Devnet ────────────────────────────────────────────────────────────
+# Replace placeholder IDs after first devnet deployment.
+# The deploy script (scripts/deploy.sh) will update these automatically.
+[programs.devnet]
+gethr_escrow = "Esc1111111111111111111111111111111111111111"
+gethr_lending = "Lnd1111111111111111111111111111111111111111"
+gethr_settlement = "Set1111111111111111111111111111111111111111"
+gethr_kyc_gate = "Kyc1111111111111111111111111111111111111111"
+
+# ── Mainnet-beta ──────────────────────────────────────────────────────
+# DO NOT deploy to mainnet without full audit + multisig authority.
+# Replace placeholder IDs after mainnet deployment.
+[programs.mainnet]
+gethr_escrow = "Esc1111111111111111111111111111111111111111"
+gethr_lending = "Lnd1111111111111111111111111111111111111111"
+gethr_settlement = "Set1111111111111111111111111111111111111111"
+gethr_kyc_gate = "Kyc1111111111111111111111111111111111111111"
+
+[registry]
+url = "https://api.apr.dev"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[test]
+startup_wait = 5000
+shutdown_wait = 2000
+
+[test.validator]
+url = "https://api.devnet.solana.com"
+# Clone token program and associated-token-program for local testing
+[[test.validator.clone]]
+address = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+[[test.validator.clone]]
+address = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+
+[scripts]
+test = "pytest tests/ -v --tb=short"

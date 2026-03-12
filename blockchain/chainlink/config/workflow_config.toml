@@ -1,0 +1,114 @@
+# =============================================================================
+# gethr — Chainlink CRE Workflow Configuration
+# =============================================================================
+# Environment: Devnet
+# All program IDs and feed addresses are Solana Devnet / Chainlink Devnet.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Global
+# -----------------------------------------------------------------------------
+[global]
+environment     = "devnet"
+backend_base_url = "https://api.gethr.dev"
+
+# -----------------------------------------------------------------------------
+# Solana
+# -----------------------------------------------------------------------------
+[solana]
+rpc_url              = "https://api.devnet.solana.com"
+escrow_program_id    = "GthrEscrow1111111111111111111111111111111111"
+lending_program_id   = "GthrLend11111111111111111111111111111111111"
+settlement_program_id = "GthrSettle1111111111111111111111111111111111"
+kyc_gate_program_id  = "GthrKycGate111111111111111111111111111111111"
+jupiter_program_id   = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+usdc_mint            = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+authority_keypair    = "${GETHR_AUTHORITY_KEYPAIR}"
+
+# -----------------------------------------------------------------------------
+# Chainlink Price Feeds (Devnet)
+# -----------------------------------------------------------------------------
+[chainlink.price_feeds]
+"BTC/USD" = "0xf9c0172ba10dfa4d19088d94f5bf61d3b54d5bd7483a322a982e1373ee8ea31b"
+"ETH/USD" = "0xca80ba6dc32e08d06f1aa886011eed1d77c77be9eb761cc10d72b7d0a2fd57a6"
+"SOL/USD" = "0xfe650f0367d4a7ef9815a593ea15d36593f0643aaaf0149bb04be67ab851decd"
+
+# -----------------------------------------------------------------------------
+# Chainlink CCIP
+# -----------------------------------------------------------------------------
+[chainlink.ccip]
+router_address = "0xF694E193200268f9a4868e4Aa017A0118C9a8177"
+
+# -----------------------------------------------------------------------------
+# Chainlink DECO / Privacy
+# -----------------------------------------------------------------------------
+[chainlink.deco]
+oracle_address = "0xDEC0Oracle1111111111111111111111111111111111"
+
+# -----------------------------------------------------------------------------
+# Alpaca Markets (Paper Trading / Devnet)
+# -----------------------------------------------------------------------------
+[alpaca]
+api_url    = "https://paper-api.alpaca.markets"
+api_key    = "${ALPACA_API_KEY}"
+api_secret = "${ALPACA_API_SECRET}"
+
+# =============================================================================
+# Workflow: PriceMonitor
+# =============================================================================
+[workflows.price_monitor]
+name                  = "gethr_price_monitor"
+enabled               = true
+cron_interval         = "60s"
+margin_call_threshold = 0.80
+liquidation_threshold = 0.90
+backend_webhook_url   = "https://api.gethr.dev/webhooks/chainlink"
+
+  [workflows.price_monitor.price_feeds]
+  feed_ids = [
+    "0xf9c0172ba10dfa4d19088d94f5bf61d3b54d5bd7483a322a982e1373ee8ea31b",  # BTC/USD
+    "0xca80ba6dc32e08d06f1aa886011eed1d77c77be9eb761cc10d72b7d0a2fd57a6",  # ETH/USD
+    "0xfe650f0367d4a7ef9815a593ea15d36593f0643aaaf0149bb04be67ab851decd",  # SOL/USD
+  ]
+
+# =============================================================================
+# Workflow: MarginEnforcer
+# =============================================================================
+[workflows.margin_enforcer]
+name                = "gethr_margin_enforcer"
+enabled             = true
+trigger_source      = "gethr_price_monitor"
+trigger_event       = "liquidation_required"
+max_staleness_sec   = 120
+backend_webhook_url = "https://api.gethr.dev/webhooks/chainlink"
+
+# =============================================================================
+# Workflow: SettlementFinalizer
+# =============================================================================
+[workflows.settlement_finalizer]
+name                = "gethr_settlement_finalizer"
+enabled             = true
+webhook_path        = "/settlement/clear"
+backend_webhook_url = "https://api.gethr.dev/webhooks/chainlink"
+merchant_wallet     = "GthrMerchant1111111111111111111111111111111"
+swap_slippage_bps   = 50
+fee_rate            = 0.015
+
+# =============================================================================
+# Workflow: KycPrivacy
+# =============================================================================
+[workflows.kyc_privacy]
+name                = "gethr_kyc_privacy"
+enabled             = true
+webhook_path        = "/kyc/approved"
+backend_webhook_url = "https://api.gethr.dev/webhooks/chainlink"
+attestation_ttl_days = 365
+
+  [workflows.kyc_privacy.credit_tiers]
+  premium_max_risk   = 20   # risk score 0-20  → up to $10,000
+  standard_max_risk  = 50   # risk score 21-50 → up to $2,000
+  basic_max_risk     = 75   # risk score 51-75 → up to $500
+  # risk score 76-100 → no uncollateralized credit
+
+  [workflows.kyc_privacy.restricted_countries]
+  codes = ["KP", "IR", "SY", "CU", "MM", "BY", "RU", "VE"]

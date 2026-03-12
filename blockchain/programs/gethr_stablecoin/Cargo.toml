@@ -1,0 +1,21 @@
+[package]
+name = "gethr-stablecoin"
+version = "0.1.0"
+description = "gUSD interest-backed stablecoin — minted 1:1 against gethr lending positions"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "gethr_stablecoin"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+anchor-lang = "0.30.1"
+anchor-spl = "0.30.1"

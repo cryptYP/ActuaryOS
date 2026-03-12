@@ -1,0 +1,13 @@
+[workspace]
+members = [
+    "programs/gethr_escrow",
+    "programs/gethr_lending",
+    "programs/gethr_settlement",
+    "programs/gethr_kyc_gate",
+    "programs/gethr_stablecoin",
+]
+resolver = "2"
+
+[workspace.dependencies]
+anchor-lang = "0.30.1"
+anchor-spl = "0.30.1"

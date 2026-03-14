@@ -1,0 +1,45 @@
+{
+  "name": "@actuaryos/web",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@actuaryos/actuarial": "workspace:*",
+    "@actuaryos/adapters": "workspace:*",
+    "@actuaryos/ai": "workspace:*",
+    "@actuaryos/config": "workspace:*",
+    "@actuaryos/core": "workspace:*",
+    "@actuaryos/data": "workspace:*",
+    "@actuaryos/types": "workspace:*",
+    "@hookform/resolvers": "3.9.1",
+    "@tabler/icons-react": "^3.40.0",
+    "@tanstack/react-query": "5.66.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "framer-motion": "12.4.7",
+    "gsap": "^3.14.2",
+    "lucide-react": "0.474.0",
+    "next": "15.1.6",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-hook-form": "7.54.2",
+    "recharts": "2.15.1",
+    "tailwind-merge": "3.0.1",
+    "zod": "3.24.2",
+    "zustand": "5.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/typography": "0.5.16",
+    "@types/react": "19.0.8",
+    "@types/react-dom": "19.0.3",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.5.1",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.7.3"
+  }
+}

@@ -1,0 +1,1 @@
+export { MockFlightDataAdapter } from "./mock";

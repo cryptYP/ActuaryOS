@@ -1,0 +1,25 @@
+{
+  "name": "actuaryos",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @actuaryos/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:unit": "pnpm -r test:unit",
+    "db:generate": "pnpm --filter @actuaryos/data db:generate",
+    "db:migrate": "pnpm --filter @actuaryos/data db:migrate",
+    "db:seed": "pnpm --filter @actuaryos/data db:seed",
+    "smoke": "tsx scripts/smoke-test.ts"
+  },
+  "devDependencies": {
+    "next": "15.1.6"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "xrpl": "4.4.0"
+  }
+}

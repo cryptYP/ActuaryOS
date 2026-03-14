@@ -1,0 +1,36 @@
+{
+  "name": "actuaryos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI-native actuarial infrastructure for programmable insurance, pooled reserves, and automated payouts",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "test": "turbo test",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "db:migrate": "pnpm --filter @actuaryos/data prisma migrate dev",
+    "db:seed": "pnpm --filter @actuaryos/data prisma db seed",
+    "db:studio": "pnpm --filter @actuaryos/data prisma studio",
+    "db:generate": "pnpm --filter @actuaryos/data prisma generate",
+    "smoke-test": "pnpm tsx scripts/smoke-test.ts",
+    "setup": "bash scripts/setup-local.sh"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0",
+    "turbo": "^2.3.0",
+    "prettier": "^3.4.0",
+    "eslint": "^9.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "tsx": "^4.19.0"
+  }
+}

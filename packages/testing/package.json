@@ -1,0 +1,25 @@
+{
+  "name": "@actuaryos/testing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@actuaryos/adapters": "workspace:*",
+    "@actuaryos/ai": "workspace:*",
+    "@actuaryos/config": "workspace:*",
+    "@actuaryos/core": "workspace:*",
+    "@actuaryos/data": "workspace:*",
+    "@actuaryos/types": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,499 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// === ENUMS ===
+enum PoolStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+}
+
+enum PolicyStatus {
+  QUOTED
+  ACTIVE
+  EXPIRED
+  CLAIMED
+  CANCELLED
+}
+
+enum QuoteStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  REVIEW
+  EXPIRED
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  DENIED
+  PAID
+}
+
+enum PayoutStatus {
+  PENDING
+  SUBMITTED
+  CONFIRMED
+  FAILED
+}
+
+enum SettlementStatus {
+  PENDING
+  SUBMITTED
+  CONFIRMED
+  FAILED
+}
+
+enum ExecutionStatus {
+  PENDING
+  SUBMITTED
+  CONFIRMED
+  FAILED
+}
+
+enum CoverageType {
+  FLIGHT_DELAY
+  PARAMETRIC_WEATHER
+  CROP_YIELD
+}
+
+enum AiRunType {
+  UNDERWRITING_MEMO
+  RESERVE_MEMO
+  CLAIMS_RATIONALE
+  SCENARIO_NARRATIVE
+  EXTRACTION
+}
+
+enum AiRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum TriggerOutcome {
+  TRIGGERED
+  NOT_TRIGGERED
+  INCONCLUSIVE
+}
+
+enum WalletProviderType {
+  XRPL
+  MOCK
+}
+
+enum AuditAction {
+  POOL_CREATED
+  POOL_UPDATED
+  DEPOSIT_RECEIVED
+  QUOTE_GENERATED
+  QUOTE_APPROVED
+  QUOTE_DECLINED
+  POLICY_ISSUED
+  TRIGGER_SIMULATED
+  TRIGGER_INGESTED
+  CLAIM_EVALUATED
+  CLAIM_APPROVED
+  CLAIM_DENIED
+  PAYOUT_CREATED
+  PAYOUT_SUBMITTED
+  PAYOUT_CONFIRMED
+  SETTLEMENT_COMPLETED
+  RESERVE_LOCKED
+  RESERVE_RELEASED
+  RESERVE_REBALANCED
+  AI_RUN_COMPLETED
+  WALLET_CONNECTED
+}
+
+// === MODELS ===
+
+model Organization {
+  id        String   @id
+  name      String
+  users     User[]
+  pools     Pool[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id              String             @id
+  orgId           String
+  org             Organization       @relation(fields: [orgId], references: [id])
+  email           String             @unique
+  name            String
+  role            String             @default("viewer")
+  walletConnections WalletConnection[]
+  auditLogs       AuditLog[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([orgId])
+}
+
+model Pool {
+  id                 String               @id
+  orgId              String
+  org                Organization         @relation(fields: [orgId], references: [id])
+  name               String
+  description        String?
+  coverageType       CoverageType
+  status             PoolStatus           @default(DRAFT)
+  maxCoverage        Float
+  riskLoadPercent    Float                @default(20)
+  expenseLoadPercent Float                @default(10)
+  bufferLoadPercent  Float                @default(5)
+  reserveAccount     ReserveAccount?
+  policies           Policy[]
+  quotes             PolicyQuote[]
+  triggers           TriggerEvent[]
+  claims             Claim[]
+  payouts            PayoutIntent[]
+  rebalances         ReserveRebalanceIntent[]
+  scenarioSnapshots  ScenarioSnapshot[]
+  reserveSnapshots   ReserveSnapshot[]
+  solvencySnapshots  SolvencySnapshot[]
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  @@index([orgId])
+  @@index([status])
+}
+
+model ReserveAccount {
+  id                    String           @id
+  poolId                String           @unique
+  pool                  Pool             @relation(fields: [poolId], references: [id])
+  totalDeposits         Float            @default(0)
+  lockedAmount          Float            @default(0)
+  availableAmount       Float            @default(0)
+  outstandingLiabilities Float           @default(0)
+  deposits              CapitalDeposit[]
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+}
+
+model CapitalDeposit {
+  id          String         @id
+  poolId      String
+  reserveId   String
+  reserve     ReserveAccount @relation(fields: [reserveId], references: [id])
+  amount      Float
+  depositorId String
+  chainTxId   String?
+  createdAt   DateTime       @default(now())
+
+  @@index([poolId])
+  @@index([reserveId])
+}
+
+model PolicyQuote {
+  id                String               @id
+  poolId            String
+  pool              Pool                 @relation(fields: [poolId], references: [id])
+  policyholderId    String?
+  coverageType      CoverageType
+  status            QuoteStatus          @default(PENDING)
+  inputData         Json
+  extractedFeatures Json?
+  delayProbability  Float?
+  concentrationScore Float?
+  expectedLoss      Float?
+  riskLoad          Float?
+  premium           Float?
+  coverageAmount    Float
+  recommendation    QuoteStatus?
+  reserveImpact     Json?
+  memoId            String?
+  underwritingDecisions UnderwritingDecision[]
+  policy            Policy?
+  expiresAt         DateTime?
+  createdAt         DateTime             @default(now())
+
+  @@index([poolId])
+  @@index([status])
+}
+
+model Policy {
+  id             String       @id
+  quoteId        String       @unique
+  quote          PolicyQuote  @relation(fields: [quoteId], references: [id])
+  poolId         String
+  pool           Pool         @relation(fields: [poolId], references: [id])
+  policyholderId String
+  policyholder   Policyholder @relation(fields: [policyholderId], references: [id])
+  coverageType   CoverageType
+  status         PolicyStatus @default(ACTIVE)
+  premium        Float
+  coverageAmount Float
+  lockedReserve  Float
+  startDate      DateTime
+  endDate        DateTime
+  policyData     Json
+  claims         Claim[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([poolId])
+  @@index([policyholderId])
+  @@index([status])
+}
+
+model Policyholder {
+  id         String   @id
+  userId     String?
+  externalId String?
+  name       String
+  email      String?
+  walletAddress String?
+  policies   Policy[]
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model UnderwritingDecision {
+  id             String      @id
+  quoteId        String
+  quote          PolicyQuote @relation(fields: [quoteId], references: [id])
+  decision       QuoteStatus
+  reasoning      String
+  overriddenBy   String?
+  overrideReason String?
+  createdAt      DateTime    @default(now())
+
+  @@index([quoteId])
+}
+
+model TriggerEvent {
+  id               String        @id
+  poolId           String
+  pool             Pool          @relation(fields: [poolId], references: [id])
+  eventType        String
+  eventData        Json
+  outcome          TriggerOutcome
+  affectedPolicies Json
+  source           String
+  claims           Claim[]
+  createdAt        DateTime      @default(now())
+
+  @@index([poolId])
+}
+
+model Claim {
+  id             String       @id
+  policyId       String
+  policy         Policy       @relation(fields: [policyId], references: [id])
+  poolId         String
+  pool           Pool         @relation(fields: [poolId], references: [id])
+  triggerId      String
+  trigger        TriggerEvent @relation(fields: [triggerId], references: [id])
+  status         ClaimStatus  @default(PENDING)
+  claimAmount    Float
+  approvedAmount Float?
+  rationale      String?
+  aiRunId        String?
+  payouts        PayoutIntent[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([policyId])
+  @@index([poolId])
+  @@index([status])
+}
+
+model PayoutIntent {
+  id               String            @id
+  claimId          String
+  claim            Claim             @relation(fields: [claimId], references: [id])
+  policyId         String
+  poolId           String
+  pool             Pool              @relation(fields: [poolId], references: [id])
+  amount           Float
+  recipientAddress String
+  status           PayoutStatus      @default(PENDING)
+  chainTxId        String?
+  settlements      SettlementEvent[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([claimId])
+  @@index([poolId])
+}
+
+model SettlementEvent {
+  id            String           @id
+  payoutId      String
+  payout        PayoutIntent     @relation(fields: [payoutId], references: [id])
+  status        SettlementStatus @default(PENDING)
+  chainTxHash   String?
+  settledAmount Float
+  settledAt     DateTime?
+  createdAt     DateTime         @default(now())
+
+  @@index([payoutId])
+}
+
+model ReserveRebalanceIntent {
+  id           String             @id
+  poolId       String
+  pool         Pool               @relation(fields: [poolId], references: [id])
+  fromAsset    String
+  toAsset      String
+  amount       Float
+  reason       String
+  status       ExecutionStatus    @default(PENDING)
+  liquidQuoteId String?
+  executions   ReserveExecution[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([poolId])
+}
+
+model ReserveExecution {
+  id             String                 @id
+  rebalanceId    String
+  rebalance      ReserveRebalanceIntent @relation(fields: [rebalanceId], references: [id])
+  status         ExecutionStatus        @default(PENDING)
+  executedAmount Float
+  slippage       Float?
+  liquidTxId     String?
+  executedAt     DateTime?
+  createdAt      DateTime               @default(now())
+
+  @@index([rebalanceId])
+}
+
+model WalletConnection {
+  id          String             @id
+  userId      String
+  user        User               @relation(fields: [userId], references: [id])
+  provider    WalletProviderType
+  address     String
+  isActive    Boolean            @default(true)
+  transactions ChainTransaction[]
+  connectedAt DateTime           @default(now())
+
+  @@index([userId])
+}
+
+model ChainTransaction {
+  id          String            @id
+  walletId    String?
+  wallet      WalletConnection? @relation(fields: [walletId], references: [id])
+  txHash      String            @unique
+  txType      String
+  fromAddress String
+  toAddress   String
+  amount      Float
+  currency    String
+  network     String
+  status      String
+  confirmedAt DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@index([walletId])
+  @@index([txHash])
+}
+
+model AiRun {
+  id           String       @id
+  type         AiRunType
+  status       AiRunStatus  @default(RUNNING)
+  provider     String
+  model        String
+  inputTokens  Int?
+  outputTokens Int?
+  durationMs   Int?
+  error        String?
+  artifacts    AiArtifact[]
+  createdAt    DateTime     @default(now())
+  completedAt  DateTime?
+
+  @@index([type])
+  @@index([status])
+}
+
+model AiArtifact {
+  id             String   @id
+  aiRunId        String
+  aiRun          AiRun    @relation(fields: [aiRunId], references: [id])
+  artifactType   String
+  content        String
+  structuredData Json?
+  createdAt      DateTime @default(now())
+
+  @@index([aiRunId])
+}
+
+model AuditLog {
+  id         String      @id
+  action     AuditAction
+  entityType String
+  entityId   String
+  userId     String?
+  user       User?       @relation(fields: [userId], references: [id])
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model ScenarioSnapshot {
+  id                String   @id
+  poolId            String
+  pool              Pool     @relation(fields: [poolId], references: [id])
+  scenarioType      String
+  multiplier        Float
+  projectedClaims   Float
+  projectedPayouts  Float
+  reserveAfterStress Float
+  narrative         String?
+  aiRunId           String?
+  createdAt         DateTime @default(now())
+
+  @@index([poolId])
+}
+
+model ReserveSnapshot {
+  id                    String   @id
+  poolId                String
+  pool                  Pool     @relation(fields: [poolId], references: [id])
+  totalDeposits         Float
+  lockedAmount          Float
+  availableAmount       Float
+  outstandingLiabilities Float
+  sufficiencyRatio      Float
+  snapshotAt            DateTime @default(now())
+
+  @@index([poolId])
+  @@index([snapshotAt])
+}
+
+model SolvencySnapshot {
+  id                String   @id
+  poolId            String
+  pool              Pool     @relation(fields: [poolId], references: [id])
+  availableReserves Float
+  stressLiabilities Float
+  solvencyBuffer    Float
+  solvencyRatio     Float
+  scenario          String
+  snapshotAt        DateTime @default(now())
+
+  @@index([poolId])
+  @@index([snapshotAt])
+}

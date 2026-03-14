@@ -51,19 +51,6 @@ export function createAdapterRegistry(): AdapterRegistry {
       });
     },
 
-    get gemini() {
-      return getOrCreate("gemini", () => {
-        if (env.AI_PROVIDER === "live" && env.GEMINI_API_KEY) {
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
-          const { GeminiProvider } = require("@actuaryos/ai");
-          return new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL);
-        }
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { MockAIProvider } = require("@actuaryos/ai");
-        return new MockAIProvider("gemini-mock");
-      });
-    },
-
     get anthropic() {
       return getOrCreate("anthropic", () => {
         if (env.AI_PROVIDER === "live" && env.ANTHROPIC_API_KEY) {

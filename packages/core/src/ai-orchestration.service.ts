@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AiOrchestrationService — coordinates Gemini + Anthropic for memo generation
+// AiOrchestrationService — Anthropic-powered memo generation
 // ---------------------------------------------------------------------------
 
 import { randomUUID } from 'crypto';
@@ -13,7 +13,6 @@ import {
   underwritingMemoPrompt,
   reserveMemoPrompt,
   claimsMemoPrompt,
-  featureExtractionPrompt,
 } from '@actuaryos/ai';
 import type { AiRun } from '@actuaryos/types';
 import type { ServiceContext } from './context';
@@ -25,8 +24,7 @@ interface MemoResult {
 
 export const AiOrchestrationService = {
   /**
-   * Generate underwriting memo using Gemini for feature extraction
-   * and Anthropic for narrative memo.
+   * Generate underwriting memo using Anthropic.
    */
   async underwrite(
     ctx: ServiceContext,
@@ -62,7 +60,7 @@ export const AiOrchestrationService = {
       status: 'running',
       inputJson: applicationData as unknown as Record<string, unknown>,
       provider: 'anthropic',
-      model: 'claude-3-haiku',
+      model: 'claude-sonnet-4-20250514',
       tokensUsed: 0,
       durationMs: 0,
     });
@@ -71,28 +69,7 @@ export const AiOrchestrationService = {
     let totalTokens = 0;
 
     try {
-      // 2. Call Gemini for feature extraction (structured data enrichment)
-      let _features: unknown = null;
-      try {
-        const geminiResult = await ctx.adapters.gemini.generateStructured({
-          prompt: featureExtractionPrompt(JSON.stringify(applicationData)),
-          systemPrompt: 'Extract structured features for underwriting analysis.',
-          schema: {
-            type: 'object',
-            properties: {
-              riskCategory: { type: 'string' },
-              seasonalRisk: { type: 'string' },
-              routeComplexity: { type: 'string' },
-            },
-          },
-        });
-        _features = geminiResult.data;
-        totalTokens += geminiResult.tokensUsed;
-      } catch (_e) {
-        // Gemini enrichment is optional
-      }
-
-      // 3. Call Anthropic for underwriting memo
+      // 2. Call Anthropic for underwriting memo
       const memoResult = await ctx.adapters.anthropic.generateMemo({
         context: applicationData as unknown as Record<string, unknown>,
         memoType: 'underwriting',
@@ -139,7 +116,7 @@ export const AiOrchestrationService = {
       inputJson: applicationData as unknown as Record<string, unknown>,
       outputJson: { memoLength: memo.length },
       provider: 'anthropic',
-      model: 'claude-3-haiku',
+      model: 'claude-sonnet-4-20250514',
       tokensUsed: totalTokens,
       durationMs,
       createdAt: new Date(),
@@ -183,7 +160,7 @@ export const AiOrchestrationService = {
       status: 'running',
       inputJson: reserveState as unknown as Record<string, unknown>,
       provider: 'anthropic',
-      model: 'claude-3-haiku',
+      model: 'claude-sonnet-4-20250514',
       tokensUsed: 0,
       durationMs: 0,
     });
@@ -234,7 +211,7 @@ export const AiOrchestrationService = {
       inputJson: reserveState as unknown as Record<string, unknown>,
       outputJson: { memoLength: memo.length },
       provider: 'anthropic',
-      model: 'claude-3-haiku',
+      model: 'claude-sonnet-4-20250514',
       tokensUsed: totalTokens,
       durationMs,
       createdAt: new Date(),
@@ -272,7 +249,7 @@ export const AiOrchestrationService = {
       status: 'running',
       inputJson: claimData as unknown as Record<string, unknown>,
       provider: 'anthropic',
-      model: 'claude-3-haiku',
+      model: 'claude-sonnet-4-20250514',
       tokensUsed: 0,
       durationMs: 0,
     });
@@ -323,7 +300,7 @@ export const AiOrchestrationService = {
       inputJson: claimData as unknown as Record<string, unknown>,
       outputJson: { memoLength: memo.length },
       provider: 'anthropic',
-      model: 'claude-3-haiku',
+      model: 'claude-sonnet-4-20250514',
       tokensUsed: totalTokens,
       durationMs,
       createdAt: new Date(),

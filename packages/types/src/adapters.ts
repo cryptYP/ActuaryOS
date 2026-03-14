@@ -345,7 +345,6 @@ export interface AdapterRegistry {
   xrpl: XrplAdapter;
   liquid: LiquidAdapter;
   flightData: FlightDataAdapter;
-  gemini: AIProvider;
   anthropic: AIProvider;
   eventBus: EventBus;
 }

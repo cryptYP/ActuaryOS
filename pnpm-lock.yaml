@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      xrpl:
+        specifier: 4.4.0
+        version: 4.4.0
     devDependencies:
       next:
         specifier: 15.1.6

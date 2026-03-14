@@ -20,10 +20,8 @@ const envSchema = z.object({
     .default("wss://s.altnet.rippletest.net:51233"),
   XRPL_OPERATOR_SEED: z.string().optional(),
   XRPL_RLUSD_ISSUER: z.string().optional(),
-  GEMINI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-4-20250514"),
-  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   NEXT_PUBLIC_APP_URL: z.string().default("http://localhost:3000"),
   NODE_ENV: z
     .enum(["development", "production", "test"])

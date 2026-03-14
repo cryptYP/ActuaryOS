@@ -1,104 +1,170 @@
-# ActuaryOS Demo Script
+# ActuaryOS Demo Script (5 minutes)
 
-## Setup
-```bash
-docker-compose up -d
-pnpm install
-pnpm db:generate
-pnpm db:migrate
-pnpm db:seed
-pnpm --filter api dev
-```
+## Pre-Demo Checklist
 
-## Demo Flow
+- [ ] Docker running (`docker compose up -d`)
+- [ ] Database seeded (`pnpm db:seed`)
+- [ ] Dev server running (`pnpm dev`)
+- [ ] Browser open to http://localhost:3000
+- [ ] Terminal open for API calls (optional)
+- [ ] `.env` set to `mock` adapters for reliability
 
-### 1. Health Check
-```bash
-curl http://localhost:3001/api/health
-```
+---
 
-### 2. View Pool
-```bash
-curl http://localhost:3001/api/pools
-```
+## 1. Landing Page (0:00 - 0:15)
 
-### 3. View Reserves
-```bash
-curl http://localhost:3001/api/pools/{poolId}/reserves
-```
+**What to show**: The ActuaryOS landing/dashboard page.
 
-### 4. Generate Quote
-```bash
-curl -X POST http://localhost:3001/api/quotes \
-  -H "Content-Type: application/json" \
-  -H "X-User-Id: {userId}" \
-  -d '{
-    "poolId": "{poolId}",
-    "coverageType": "FLIGHT_DELAY",
-    "coverageAmount": 500,
-    "inputData": {
-      "flightNumber": "AA100",
-      "origin": "JFK",
-      "destination": "LAX",
-      "date": "2026-04-15"
-    }
-  }'
-```
+**Narration**:
 
-### 5. Issue Policy
-```bash
-curl -X POST http://localhost:3001/api/policies \
-  -H "Content-Type: application/json" \
-  -d '{
-    "quoteId": "{quoteId}",
-    "policyholderId": "{phId}",
-    "startDate": "2026-04-01T00:00:00Z",
-    "endDate": "2026-04-30T00:00:00Z"
-  }'
-```
+"This is ActuaryOS -- an AI-native actuarial operating system for programmable insurance pools. Instead of building another crypto dashboard, we built a real back office for pooled risk, reserve management, and automated payouts. The MVP is flight delay parametric insurance, but the architecture supports any parametric product."
 
-### 6. Simulate Flight Delay
-```bash
-curl -X POST http://localhost:3001/api/triggers/simulate \
-  -H "Content-Type: application/json" \
-  -d '{
-    "poolId": "{poolId}",
-    "eventType": "FLIGHT_DELAY",
-    "eventData": { "flightNumber": "AA100", "delayMinutes": 90 }
-  }'
-```
+---
 
-### 7. Evaluate Claim
-```bash
-curl -X POST http://localhost:3001/api/claims/evaluate \
-  -H "Content-Type: application/json" \
-  -d '{
-    "triggerId": "{triggerId}",
-    "policyId": "{policyId}"
-  }'
-```
+## 2. Dashboard Overview (0:15 - 0:45)
 
-### 8. Create Payout
-```bash
-curl -X POST http://localhost:3001/api/payouts \
-  -H "Content-Type: application/json" \
-  -d '{ "claimId": "{claimId}" }'
-```
+**What to show**: The main dashboard with aggregate metrics.
 
-### 9. Check Dashboard
-```bash
-curl http://localhost:3001/api/dashboard/summary?poolId={poolId}
-```
+**Narration**:
 
-### 10. View Audit Trail
-```bash
-curl http://localhost:3001/api/audit
-```
+"The operator dashboard shows the health of the entire system at a glance. We have $90,000 in total reserves -- $75,000 available and $15,000 locked against active policies. The reserve sufficiency ratio is 1.48x, meaning we have 48% more reserves than our expected liabilities. The solvency buffer shows we can withstand a moderate stress scenario. Loss ratio is tracked in real-time -- right now it is at a healthy level because we have been collecting premiums and have only one paid claim."
 
-## Key Talking Points
+**Key numbers to point out**:
+- Total reserves: $90,000
+- Reserve sufficiency: ~1.48x
+- Active policies: 2
+- Recent audit events: visible in the timeline
 
-1. **AI-native underwriting**: Every quote gets an AI-generated underwriting memo
-2. **Actuarial rigor**: Real pricing model with expected loss, risk loads, and concentration penalties
-3. **Reserve transparency**: Real-time sufficiency ratios and stress testing
-4. **Programmable payouts**: Parametric triggers → automatic claims → XRPL settlement
-5. **Sponsor integration**: XRPL for payments, Liquid for reserve management, Anthropic + Gemini for AI
+---
+
+## 3. Pool View (0:45 - 1:15)
+
+**What to show**: Click into the "Flight Delay Coverage Pool".
+
+**Narration**:
+
+"Each pool is a self-contained risk container with its own reserve account, coverage type, and underwriting configuration. This pool covers flight delays, denominated in RLUSD -- Ripple's stablecoin. It has a reserve target ratio of 1.5x and a reserve minimum of $100,000. The pool's status lifecycle is managed -- it starts as draft, gets activated, can be paused, and eventually closed. All transitions are logged in the audit trail."
+
+**Details to highlight**:
+- Coverage type: flight_delay
+- Currency: RLUSD
+- Reserve target: 1.5x
+- Status: active
+- Three capital deposits of $25,000 each
+
+---
+
+## 4. Generate Quote -- Underwriting Workspace (1:15 - 2:15)
+
+**What to show**: Generate a new quote via the underwriting interface or API.
+
+**Narration**:
+
+"Now let me show the core underwriting workflow. I will request a quote for a flight delay policy. I enter the flight details -- UA300, United Airlines, JFK to SFO, departing March 25th. I want a $500 payout if the flight is delayed more than 30 minutes."
+
+"When I submit, the actuarial engine runs a six-step pipeline. First, it pulls historical delay rates for United -- they have a 22% delay probability. Then it checks weather risk for JFK -- moderate seasonal risk in March. It scores concentration against our existing portfolio. Then it calculates the premium: expected loss is probability times payout, plus a risk load for model uncertainty, plus an 8% expense load."
+
+"The system returns a premium of about $84, a recommendation of APPROVE, and a high confidence band because United has plenty of historical data. Look at the reserve impact -- sufficiency drops from 1.48x to 1.44x, still well above our 1.0 threshold."
+
+"The AI memo at the bottom is generated by Claude. It explains the risk assessment in plain actuarial language -- why the premium is adequate, what the concentration risk looks like, and how this policy would perform under stress scenarios. Gemini handles the feature extraction; Claude handles the narrative reasoning."
+
+**Key points**:
+- Show the full premium breakdown (EL, RL, ExL, BL)
+- Show the recommendation (approve/review/decline)
+- Show the confidence band
+- Show the reserve impact (before/after sufficiency)
+- Show the AI-generated memo
+- Show risk drivers and warnings
+
+---
+
+## 5. Purchase Policy (2:15 - 2:45)
+
+**What to show**: Accept the quote and issue the policy.
+
+**Narration**:
+
+"The policyholder accepts the quote. Behind the scenes, three things happen: an XRPL payment intent is created for the premium in RLUSD, reserves are earmarked -- meaning the expected loss amount moves from available to locked -- and the policy is issued. Every one of these steps generates a domain event that flows through our EventBus into the audit log."
+
+**Details to highlight**:
+- Policy status: active
+- Premium tx hash (mock or live XRPL)
+- Reserve balance change (available decreased, locked increased)
+
+---
+
+## 6. Simulate Delay Trigger (2:45 - 3:15)
+
+**What to show**: Simulate a flight delay event.
+
+**Narration**:
+
+"In production, trigger events come from flight data APIs -- FlightAware, Cirium, or AviationStack. For the demo, I will simulate a delay. UA300 is delayed 47 minutes. The trigger service ingests this event, matches it against all active policies for UA300 on March 25th, and finds our policy. Since 47 minutes exceeds the 30-minute threshold, the trigger outcome is 'triggered'."
+
+---
+
+## 7. Claim Evaluation + Payout (3:15 - 4:00)
+
+**What to show**: The claim evaluation result and payout.
+
+**Narration**:
+
+"The claim is automatically evaluated. The system compares the actual delay -- 47 minutes -- against the 30-minute threshold. Trigger met. The claim is auto-approved and a payout intent is created for $500 RLUSD."
+
+"Claude generates a claims decision memo explaining exactly why this claim was approved -- the trigger evaluation, the payout calculation, and the financial impact on the pool's loss ratio. This memo becomes part of the permanent audit trail."
+
+"The payout is settled on XRPL -- in testnet mode, the mock adapter returns a deterministic transaction hash. In live mode, this would be a real XRPL Payment transaction with the claim ID in the memo field. The settlement event, chain transaction, and payout confirmation are all recorded."
+
+**Key points**:
+- Claim status: approved -> paid
+- Trigger reason: "Flight delayed 47min >= 30min threshold"
+- Payout amount: $500 RLUSD
+- Settlement tx hash
+- AI-generated claims memo
+
+---
+
+## 8. Reserve Terminal -- Liquid Network (4:00 - 5:00)
+
+**What to show**: The reserve terminal for Liquid Network capital deployment.
+
+**Narration**:
+
+"Finally, the Reserve Terminal. This is a unique feature -- it gives operators a trading-adjacent interface for managing surplus capital. After paying out that claim, our available reserves might be above the minimum floor. The operator can deploy surplus to the Liquid Network for yield."
+
+"I will quote a $10,000 deployment with a conservative strategy. The system calculates: there is enough surplus above the reserve minimum, the estimated cost is $20 -- that is 0.2% -- the estimated slippage is $10, and the estimated annualized yield is 3.5%. It also projects the post-action reserve ratio and solvency buffer."
+
+"If the operator approves, the execution happens via the Liquid adapter. The reserves are deducted from available, and the execution is recorded with actual cost and slippage. For the demo, the mock adapter simulates realistic market behavior with slight variance from the quote."
+
+"The terminal also supports unwinding positions -- converting deployed capital back to available reserves when the pool needs more liquidity."
+
+**Key points**:
+- Surplus calculation (available - reserve minimum)
+- Strategy selection (conservative/balanced/aggressive)
+- Cost, slippage, and yield estimates
+- Post-action projections (reserve ratio, solvency buffer)
+- Liquidity warnings for large deployments
+
+---
+
+## Closing (at 5:00)
+
+"To summarize: ActuaryOS is a programmable actuarial back office. The underwriting decisions are explainable -- every quote has a full premium breakdown and an AI reasoning memo. The settlements are auditable -- every RLUSD payment is on XRPL with explorer links. The reserves are transparent -- operators see real-time sufficiency ratios and can deploy surplus for yield. And the audit trail is complete -- 16 domain event types, auto-logged with correlation IDs."
+
+"The actuarial engine has 120+ unit tests. The architecture uses typed adapter interfaces so you can swap mock for live with one environment variable. We use XRPL for settlement, Liquid for reserve management, Claude for actuarial reasoning, and Gemini for data extraction."
+
+---
+
+## Fallback Plan
+
+If the API server is down or the database is not seeded:
+
+1. **Show the code architecture**: Walk through the monorepo structure, the adapter pattern, and the actuarial engine
+2. **Run the unit tests**: `pnpm test` -- show 120+ tests passing
+3. **Show the seed data**: Walk through `packages/data/src/seed.ts` to explain the full lifecycle
+4. **Show the mock adapters**: Explain how the deterministic fixtures enable reliable demos
+5. **Show the AI prompts**: Walk through `packages/ai/src/prompts.ts` to show the memo generation approach
+
+If AI providers are unreachable:
+- The system falls back to the actuarial engine's baseline memo
+- Explain the dual-AI pipeline design and best-effort fallback pattern

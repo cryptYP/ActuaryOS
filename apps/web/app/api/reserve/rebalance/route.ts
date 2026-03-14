@@ -1,12 +1,12 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { ReserveRebalanceRequestSchema } from '@actuaryos/types';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getLiquidReserveService } from '@/lib/server/services';
 
-export async function POST(req: NextRequest) {
+export const POST = apiHandler(async (req: NextRequest) => {
   const body = await req.json();
-  return proxyToBackend('/reserve-terminal/rebalance', {
-    method: 'POST',
-    body: {
-      rebalanceId: body.rebalanceIntentId ?? body.rebalanceId,
-    },
-  });
-}
+  const input = ReserveRebalanceRequestSchema.parse(body);
+  const { ctx, service } = getLiquidReserveService();
+  const result = await service.executeDeployment(ctx, input.rebalanceIntentId);
+  return NextResponse.json(result, { status: 201 });
+});

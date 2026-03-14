@@ -1,11 +1,17 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend, extractSearchParams } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { apiHandler, parseSearchParams } from '@/lib/server/api-helpers';
+import { getAuditService } from '@/lib/server/services';
 
-export async function GET(req: NextRequest) {
-  const incoming = extractSearchParams(req);
-  const outgoing = new URLSearchParams();
-  if (incoming.get('eventType')) outgoing.set('action', incoming.get('eventType')!);
-  if (incoming.get('limit')) outgoing.set('limit', incoming.get('limit')!);
-  if (incoming.get('offset')) outgoing.set('offset', incoming.get('offset')!);
-  return proxyToBackend('/audit', { searchParams: outgoing });
-}
+export const GET = apiHandler(async (req: NextRequest) => {
+  const params = parseSearchParams(req);
+  const { ctx, service } = getAuditService();
+  const logs = await service.query(ctx, {
+    eventType: params.eventType,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    correlationId: params.correlationId,
+    limit: params.limit ? parseInt(params.limit) : 100,
+    offset: params.offset ? parseInt(params.offset) : 0,
+  });
+  return NextResponse.json({ logs, total: logs.length });
+});

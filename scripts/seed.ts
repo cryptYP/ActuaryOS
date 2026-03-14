@@ -1,9 +1,16 @@
-/**
- * Convenience wrapper that calls the data package's prisma seed.
- * Usage: pnpm tsx scripts/seed.ts
- */
-import { execSync } from 'child_process';
+// ---------------------------------------------------------------------------
+// ActuaryOS — Seed Script Entry Point
+// Delegates to the data package seed which populates demo data.
+// Usage: pnpm db:seed (or: npx tsx scripts/seed.ts)
+// ---------------------------------------------------------------------------
+//
+// The seed module in @actuaryos/data handles everything:
+// - Connects to PostgreSQL via DATABASE_URL
+// - Creates organization, users, pool, reserve account
+// - Inserts capital deposits, policyholder, quotes, policies
+// - Creates trigger event, claim, payout intent
+// - Records reserve and solvency snapshots
+// - Writes audit log entries
+// - Calls process.exit(0) on success or process.exit(1) on failure
 
-console.log('Running database seed...');
-execSync('pnpm --filter @actuaryos/data prisma db seed', { stdio: 'inherit' });
-console.log('Seed complete!');
+import '@actuaryos/data/src/seed';

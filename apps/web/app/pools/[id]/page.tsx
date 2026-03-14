@@ -176,11 +176,11 @@ export default function PoolDetailPage({
                 >
                   <div>
                     <p className="text-sm font-medium text-foreground">
-                      {policy.flightNumber ?? policy.airline}
+                      {policy.eventId ?? policy.riskCategory}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {policy.origin} &rarr; {policy.destination} &middot;{' '}
-                      {policy.departureDate}
+                      {policy.region} &middot; {policy.exposureType} &middot;{' '}
+                      {policy.effectiveDate}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

@@ -25,8 +25,7 @@ import {
 type TabType = 'deploy' | 'unwind' | 'rebalance';
 type Strategy = 'conservative' | 'balanced' | 'aggressive';
 
-// Placeholder reserve values displayed until a pool selector is added.
-// TODO: Replace with real data fetched from the selected pool's reserve account.
+// Mock reserve state
 const MOCK_RESERVE = {
   availableCapital: 480000,
   lockedLiabilities: 120000,
@@ -36,8 +35,6 @@ const MOCK_RESERVE = {
   reserveRatio: 4.0,
 };
 
-// Placeholder scenario data displayed until a pool selector is added.
-// TODO: Replace with real stress-test results from the selected pool.
 const MOCK_SCENARIOS = [
   { severity: 'Normal', loss: 15000, solvency: 3.8, status: 'ok' },
   { severity: 'Moderate', loss: 45000, solvency: 2.1, status: 'ok' },

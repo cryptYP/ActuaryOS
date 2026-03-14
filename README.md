@@ -1,169 +1,276 @@
 # ActuaryOS
 
-AI-native actuarial infrastructure for programmable parametric insurance. Built for [B@BHacks 2026](https://babhacks.com).
+**AI-native actuarial infrastructure for programmable insurance pools, reserve analytics, and automated stablecoin payouts.**
 
-ActuaryOS is a full-stack operating system that combines actuarial pricing engines, AI-powered underwriting, on-chain settlement (XRPL + Liquid Network), and an operator dashboard --- all wired together as a monorepo you can run locally in under two minutes.
+> "Instead of building another crypto dashboard, we built a modern operating system for pooled risk, reserve management, and automated payouts."
 
-## Features
+---
 
-**Actuarial Engine**
-- Real-time parametric pricing with configurable risk, expense, and buffer loads
-- Reserve sufficiency tracking, solvency stress testing, and concentration scoring
-- Automated claim evaluation --- data in, payout out, no adjusters
+## Live Deployment
 
-**AI Underwriting**
-- Dual-provider architecture (Anthropic Claude + Google Gemini) with automatic fallback
-- Risk memos generated per-quote with probability assessment and reserve impact analysis
-- Reserve health memos for rebalance decisions
+**Production URL:** [https://actuaryos.vercel.app](https://actuaryos.vercel.app)
 
-**On-Chain Settlement**
-- XRPL-native payouts with RLUSD
-- Liquid Network reserve deployment for surplus yield management
-- Full audit trail --- every state change is logged with correlation IDs
+ActuaryOS is deployed on Vercel as a single Next.js 15 application. The frontend and backend (API routes) are served from the same deployment — no separate backend host is required.
 
-**Operator Dashboard**
-- Pool management --- create pools, record deposits, activate/pause
-- Underwriting workspace --- configure coverage, generate quotes, issue policies
-- Claims & triggers --- simulate flight delays, auto-evaluate parametric claims
-- Reserve terminal --- quote deployments/unwinds, execute rebalances
-- Wallet integration, audit log, admin panel
+To use ActuaryOS:
+
+1. Visit [actuaryos.vercel.app](https://actuaryos.vercel.app)
+2. Click **Launch Dashboard** to access the operator interface
+3. Explore underwriting, claims, pools, reserve terminal, and audit modules
+
+> **Note:** API routes run in Vercel Serverless Functions. All adapters default to `mock` mode unless live environment variables are configured in Vercel Project Settings.
+
+---
 
 ## Architecture
 
 ```
-apps/
-  api/          Fastify backend (33 endpoints, Prisma ORM, PostgreSQL)
-  web/          Next.js 15 frontend (React 19, TanStack Query, Tailwind)
-
-packages/
-  actuarial/    Pricing engine, stress scenarios, concentration analysis
-  adapters/     XRPL, Liquid Network, flight data (mock + live)
-  ai/           Claude + Gemini orchestration with fallback
-  config/       Environment config, adapter registry
-  core/         Domain services (pools, quotes, policies, claims, payouts, reserves)
-  data/         Prisma schema, repositories, migrations
-  testing/      Shared test fixtures
-  types/        Zod schemas, domain types, API contracts
-  ui/           Shared React component library (15 components)
++---------------------------------------------------+
+|              Next.js 15 Frontend                   |
+|  Dashboard | Underwrite | Terminal | Claims        |
++------------------------+--------------------------+
+                         |
+                    API Routes
+                  (thin handlers)
+                         |
++------------------------v--------------------------+
+|              Service Layer (14 services)            |
+|  Pool | Quote | Policy | Claim | Payout | Reserve  |
+|  Trigger | Settlement | LiquidReserve | Dashboard  |
+|  Underwriting | AiOrchestration | Audit | Events   |
++----+------------+---------------+-----------------+
+     |            |               |
++----v----+ +----v----+   +------v-------+
+|Actuarial| |   AI    |   |   Adapters   |
+| Engine  | |Gemini + |   | XRPL |Liquid |
+| 6 mods  | |Anthropic|   | Event Data   |
++---------+ +---------+   +--------------+
+     |            |               |
+     +------------+---------------+
+                  |
+           +------v------+
+           |  PostgreSQL  |
+           |  (Drizzle)   |
+           |  23 tables   |
+           +-------------+
 ```
 
-The frontend runs on port 3000 and proxies all API calls to the Fastify backend on port 3001. Proxy routes in `apps/web/app/api/` transform frontend request shapes to match the backend's schemas and unwrap the `{success, data, error, timestamp}` response envelope.
+### Monorepo Structure
 
-## Prerequisites
-
-- **Node.js** >= 20
-- **pnpm** >= 9
-- **Docker** (for PostgreSQL and Redis)
-
-## Quick Start
-
-```bash
-# 1. Clone and install
-git clone <repo-url> && cd ActuaryOS
-pnpm install
-
-# 2. Start PostgreSQL + Redis
-docker-compose up -d
-
-# 3. Set up environment
-cp .env.example .env
-
-# 4. Generate Prisma client, run migrations, seed database
-pnpm db:generate
-pnpm db:migrate
-pnpm db:seed
-
-# 5. Start the backend (port 3001)
-pnpm --filter @actuaryos/api dev
-
-# 6. Start the frontend (port 3000) --- in a second terminal
-pnpm --filter @actuaryos/web dev
+```
+ActuaryOS/
+  apps/
+    web/              Next.js 15 app (frontend + API routes)
+  packages/
+    types/            Domain entities, enums, API schemas (Zod), adapter interfaces
+    actuarial/        Pure actuarial engine (pricing, reserve, solvency, concentration, risk scoring, underwriting)
+    adapters/         XRPL (mock + live), Liquid (mock), Event Data (mock)
+    ai/               Gemini provider, Anthropic provider, Mock provider, prompt templates
+    config/           Zod-validated env config, AdapterRegistry factory
+    core/             14 service modules, EventBus, error types, ServiceContext DI
+    data/             Drizzle ORM schema (23 tables), repositories, seed script, migrations
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to see the landing page. Click **Launch Dashboard** to enter the operator UI.
+---
 
-Or run the automated setup script:
+## Deploying on Vercel
 
-```bash
-pnpm setup     # docker-compose up, install, migrate, seed
+ActuaryOS is a pnpm monorepo. The Vercel deployment is configured via `vercel.json` at the repo root:
+
+```json
+{
+  "buildCommand": "cd apps/web && next build",
+  "outputDirectory": "apps/web/.next",
+  "installCommand": "pnpm install",
+  "framework": "nextjs"
+}
 ```
 
-## Environment Variables
+### Deployment Steps
 
-Copy `.env.example` to `.env`. All features work out of the box with mock adapters --- no external API keys required for development.
+1. Import the repository in [Vercel](https://vercel.com/new)
+2. Vercel auto-detects the monorepo and uses `vercel.json` settings
+3. Set required environment variables in **Project Settings > Environment Variables**
+4. Deploy
 
-| Variable | Default | Description |
-|---|---|---|
-| `DATABASE_URL` | `postgresql://actuaryos:actuaryos@localhost:5432/actuaryos` | PostgreSQL connection string |
-| `REDIS_URL` | `redis://localhost:6379` | Redis connection string |
-| `ANTHROPIC_API_KEY` | _(empty)_ | Anthropic Claude API key (optional --- mock AI used if empty) |
-| `GEMINI_API_KEY` | _(empty)_ | Google Gemini API key (optional --- mock AI used if empty) |
-| `USE_XRPL` | `false` | Enable live XRPL settlement (uses mock adapter when false) |
-| `USE_LIQUID` | `false` | Enable live Liquid Network reserves (uses mock adapter when false) |
-| `USE_REAL_AI` | `false` | Enable real AI providers (uses deterministic mocks when false) |
-| `BACKEND_URL` | `http://localhost:3001/api` | Backend URL for the frontend proxy layer |
+> **Important:** After changing any environment variable in Vercel, you must redeploy for changes to take effect. You can trigger a redeploy from the Vercel dashboard or by pushing a new commit.
 
-## Scripts
+### Environment Variables
 
-```bash
-# Development
-pnpm --filter @actuaryos/api dev       # Start backend
-pnpm --filter @actuaryos/web dev       # Start frontend
+Configure these in Vercel Project Settings for production. For local development, copy `.env.example` to `.env`.
 
-# Testing
-pnpm --filter @actuaryos/web test      # Frontend proxy tests (67 tests)
-pnpm --filter @actuaryos/actuarial test # Actuarial engine tests (64 tests)
-pnpm --filter @actuaryos/adapters test  # Adapter tests (29 tests)
-pnpm --filter @actuaryos/ai test       # AI provider tests (15 tests)
+| Variable | Production Value | Description |
+|----------|-----------------|-------------|
+| `DATABASE_URL` | Your hosted PostgreSQL URL | PostgreSQL connection string (e.g., Neon, Supabase, Railway) |
+| `XRPL_ADAPTER` | `mock` or `live` | Controls XRPL adapter selection |
+| `LIQUID_ADAPTER` | `mock` or `live` | Controls Liquid adapter selection |
+| `AI_PROVIDER` | `mock` or `live` | Controls AI provider selection |
+| `FLIGHT_DATA_ADAPTER` | `mock` | Controls event data adapter |
+| `XRPL_NETWORK` | `testnet` | `mainnet`, `testnet`, or `devnet` |
+| `XRPL_WSS_URL` | `wss://s.altnet.rippletest.net:51233` | XRPL WebSocket endpoint |
+| `XRPL_OPERATOR_SEED` | *(required for live)* | XRPL wallet seed for the operator account |
+| `XRPL_RLUSD_ISSUER` | *(required for live)* | RLUSD issuer address on XRPL |
+| `GEMINI_API_KEY` | *(required when AI_PROVIDER=live)* | Google Gemini API key |
+| `ANTHROPIC_API_KEY` | *(required when AI_PROVIDER=live)* | Anthropic API key |
+| `ANTHROPIC_MODEL` | `claude-sonnet-4-20250514` | Anthropic model ID |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID |
+| `NEXT_PUBLIC_APP_URL` | `https://actuaryos.vercel.app` | Public URL of the application |
+| `NODE_ENV` | `production` | Runtime environment |
 
-# Database
-pnpm db:generate                        # Generate Prisma client
-pnpm db:migrate                         # Run migrations
-pnpm db:seed                            # Seed demo data
-pnpm db:studio                          # Open Prisma Studio
+**Tip:** Set `NEXT_PUBLIC_APP_URL` to your actual Vercel deployment URL. Vercel also provides `VERCEL_URL` automatically, but explicitly setting `NEXT_PUBLIC_APP_URL` ensures consistency.
 
-# Build
-pnpm --filter @actuaryos/web build      # Production frontend build
+**Mock mode:** All adapters default to `mock`, which uses deterministic in-memory fixtures. The app is fully functional in mock mode — no external services, database, or API keys required. This is what the live demo at [actuaryos.vercel.app](https://actuaryos.vercel.app) uses.
 
-# Smoke test (requires running backend)
-pnpm smoke-test
-```
+---
 
-## API Endpoints
+## Sponsor Integrations
 
-The backend exposes 33 REST endpoints under `/api`. Key groups:
+### Ripple / XRPL
 
-| Group | Endpoints | Description |
-|---|---|---|
-| Pools | `GET/POST /pools`, `GET/PATCH /pools/:id` | Create and manage insurance pools |
-| Deposits | `POST /pools/:id/deposits` | Record capital deposits into pools |
-| Reserves | `GET /pools/:id/reserves` | Query reserve state and snapshots |
-| Quotes | `POST /quotes`, `GET /quotes/:id` | Generate actuarial pricing quotes |
-| Policies | `POST /policies`, `GET /policies`, `GET /policies/:id` | Issue and query policies |
-| Triggers | `POST /triggers/simulate`, `POST /triggers/ingest` | Simulate or ingest parametric trigger events |
-| Claims | `POST /claims/evaluate`, `GET /claims`, `GET /claims/:id` | Evaluate and query claims |
-| Payouts | `POST /payouts`, `GET /payouts/:id` | Execute and query payouts |
-| Reserve Terminal | `POST /reserve-terminal/quote`, `POST /reserve-terminal/rebalance`, `GET /reserve-terminal/executions` | Liquid Network reserve operations |
-| AI | `POST /ai/underwrite`, `POST /ai/reserve-memo` | AI-powered analysis |
-| Wallet | `POST/GET /wallet/session` | Wallet session management |
-| Dashboard | `GET /dashboard/summary` | Aggregated pool metrics |
-| Audit | `GET /audit` | Event audit log |
-| Health | `GET /health` | Service health check |
+- **RLUSD premium payments**: Every policy purchase creates an XRPL payment intent for the premium amount in RLUSD
+- **Claim payouts**: Approved claims are settled on-chain via XRPL with full transaction recording
+- **Escrow-based reserve locking**: `XrplAdapter` interface includes `createEscrow` and `releaseEscrow` for conditional reserve locking
+- **Auditable transaction timeline**: Every XRPL transaction is recorded in `chain_transactions` with txHash, ledger index, explorer URL, and memo
+- **Live adapter**: `XrplLiveAdapter` connects to XRPL testnet via WebSocket, uses the official `xrpl` SDK (v4.4.0), supports Payment and EscrowCreate transaction types
+- **Account queries**: `getAccountInfo` and `getAccountTransactions` for balance and history lookups
 
-All responses use a standard envelope: `{ success: boolean, data?: T, error?: string, timestamp: string }`.
+### Liquid Network (Blockstream)
+
+- **Reserve Terminal**: Trading-adjacent capital allocation interface for deploying idle reserves
+- **Quote/deploy/unwind workflow**: Operators can quote a reserve deployment (with estimated cost, slippage, and yield), execute it, or unwind positions
+- **Strategy selection**: Conservative (3.5% yield), balanced (6.2%), aggressive (11.8%) deployment strategies
+- **Post-action projections**: Every reserve action shows projected reserve ratio and solvency buffer after execution
+- **Market snapshots**: Real-time liquidity, utilization rate, yield, and volatility data from the Liquid adapter
+
+### Anthropic (Claude)
+
+- **Underwriting memos**: Formal actuarial reasoning memos generated for every quote, covering risk drivers, premium adequacy, reserve impact, concentration risk, scenario sensitivity, and recommendation rationale
+- **Claims decision memos**: Structured claims evaluation documents explaining trigger evaluation, payout determination, financial impact, and decision rationale
+- **Reserve health memos**: Pool-level reserve adequacy analysis with stress test commentary and risk flags
+- **Audit trail**: Every AI-generated memo is stored as an `AiArtifact` linked to an `AiRun` record with provider, model, token usage, and duration
+
+### Google (Gemini)
+
+- **Structured feature extraction**: Parses raw application text into typed underwriting features
+- **Event data normalization**: Extracts structured fields from unstructured event data
+- **Dual-AI pipeline**: Gemini handles extraction (fast, structured), Anthropic handles reasoning (deep, narrative)
+
+---
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js 15, React 19, TanStack Query, Zustand, Tailwind CSS, Recharts, Framer Motion |
-| Backend | Fastify, Prisma ORM, Zod validation |
-| Database | PostgreSQL 16, Redis 7 |
-| AI | Anthropic Claude, Google Gemini (with mock fallbacks) |
-| Blockchain | XRPL (RLUSD payouts), Liquid Network (reserve deployment) |
-| Testing | Vitest (175 tests across 13 test files) |
-| Monorepo | pnpm workspaces, Turborepo |
+| Layer | Technology | Why |
+|-------|-----------|-----|
+| Frontend | Next.js 15, React 19, Tailwind, shadcn/ui | App Router, light/dark mode, institutional feel |
+| State | Zustand, React Query | Minimal boilerplate, server state management |
+| Charts | Recharts | Composable, React-native charts |
+| Backend | Next.js Route Handlers | Zero CORS, single deployable, Vercel-ready |
+| Database | PostgreSQL + Drizzle ORM | Relational, migration-safe, type-safe queries |
+| Blockchain | xrpl 4.4.0 | Official XRPL SDK, testnet support |
+| AI | @google/genai, @anthropic-ai/sdk | Dual AI: extraction + reasoning |
+| Animation | GSAP, Framer Motion | Spiral hero animation, transitions |
+| Testing | Vitest | Fast, native ESM support |
+| Monorepo | pnpm workspaces | Lightweight, reliable |
 
-## License
+---
 
-MIT
+## What's Mocked vs Live
+
+| Integration | Status | Notes |
+|------------|--------|-------|
+| XRPL Payments | Live (testnet) when `XRPL_ADAPTER=live` | `MockXrplAdapter` for dev with deterministic tx hashes |
+| XRPL Escrow | Interface defined, mock implemented | Live calls via `EscrowCreate`/`EscrowFinish` ready |
+| Liquid | Mocked | `MockLiquidAdapter` with realistic cost/slippage/yield fixtures |
+| Gemini | Live when `AI_PROVIDER=live` | Feature extraction and parsing |
+| Anthropic | Live when `AI_PROVIDER=live` | Reasoning memos (underwriting, claims, reserve) |
+| Event Data | Mocked | Deterministic fixtures for event triggers |
+
+---
+
+## Local Development
+
+Localhost instructions are included for development only. Production deployment is intended to be accessed through the Vercel-hosted frontend.
+
+### Prerequisites
+
+- Node.js 20+
+- pnpm 9+
+- Docker (for PostgreSQL, optional — mock mode works without a database)
+
+### Quick Start
+
+```bash
+git clone https://github.com/prathamrn/ActuaryOS.git
+cd ActuaryOS
+cp .env.example .env
+pnpm install
+pnpm dev
+```
+
+This starts the app at `http://localhost:3000` in mock mode (no database or external services needed).
+
+### With Database
+
+```bash
+docker compose up -d          # Start PostgreSQL
+pnpm db:generate              # Generate Drizzle migrations
+pnpm db:migrate               # Run migrations
+pnpm db:seed                  # Seed demo data
+pnpm dev                      # Start dev server
+```
+
+---
+
+## Testing
+
+```bash
+pnpm test          # All tests (125 across 4 packages)
+pnpm test:unit     # Unit tests only
+pnpm smoke         # End-to-end smoke test against running API
+```
+
+### Test Coverage
+
+| Package | Tests | Coverage |
+|---------|-------|----------|
+| `@actuaryos/actuarial` | 74 | Pricing, reserve, solvency, concentration, risk scoring, underwriting |
+| `@actuaryos/adapters` | 37 | XRPL conformance, Liquid conformance, event data conformance |
+| `@actuaryos/ai` | 9 | Mock provider, prompt templates |
+| `@actuaryos/core` | 5 | EventBus, domain events |
+
+---
+
+## Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| Build fails on Vercel | Ensure `vercel.json` is at repo root with correct `buildCommand` and `installCommand` |
+| API routes return 500 | Check environment variables in Vercel Project Settings — adapters default to `mock` if not set |
+| `NEXT_PUBLIC_APP_URL` is wrong | Update in Vercel env vars and redeploy |
+| Database connection fails | Ensure `DATABASE_URL` points to a reachable PostgreSQL instance; mock mode works without a DB |
+| XRPL transactions fail | Verify `XRPL_ADAPTER=live`, `XRPL_OPERATOR_SEED`, and `XRPL_RLUSD_ISSUER` are set |
+| AI memos show template text | Set `AI_PROVIDER=live` with valid `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` |
+| pnpm install fails | Use pnpm 9+ and Node.js 20+; run `corepack enable` if pnpm is not available |
+
+---
+
+## Limitations
+
+- Event data uses mock fixtures (no live external data API in MVP)
+- Liquid SDK integration uses mock adapter with realistic but simulated market data
+- XRPL escrow primitives are architected and mocked but not yet connected to live reserve locking
+- Single-tenant in MVP (one organization, demo users)
+- No real wallet signing UX (demo wallet mode — transactions are operator-signed)
+- AI memos are best-effort — quote generation and claim evaluation succeed even if AI providers fail
+
+## Future Work
+
+- Live event data provider integrations
+- Multi-coverage product support (weather, property, logistics, event cancellation)
+- XRPL credentials-based pool permissions for permissioned capital pools
+- Portfolio exposure heatmaps with geographic and temporal visualization
+- Multi-tenant organization support with role-based access control
+- Exportable regulator/auditor reports in PDF format
+- Live Liquid Network integration for real reserve deployment
+- Tiered payout structures with configurable thresholds
+- WebSocket-based real-time dashboard updates via EventBus

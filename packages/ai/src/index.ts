@@ -1,17 +1,14 @@
-export type { IAiProvider } from './interfaces/ai-provider.js';
-export type { AiRequest, AiResponse, AiStructuredRequest, AiStructuredResponse } from './interfaces/types.js';
-export { AnthropicProvider } from './providers/anthropic.js';
-export { GeminiProvider } from './providers/gemini.js';
-export { MockAiProvider } from './providers/mock.js';
-export { generateUnderwritingMemo } from './services/underwriting-memo.js';
-export type { UnderwritingMemoInput } from './services/underwriting-memo.js';
-export { generateReserveMemo } from './services/reserve-memo.js';
-export type { ReserveMemoInput } from './services/reserve-memo.js';
-export { generateClaimsRationale } from './services/claims-rationale.js';
-export type { ClaimsRationaleInput } from './services/claims-rationale.js';
-export { generateScenarioNarrative } from './services/scenario-narrative.js';
-export type { ScenarioNarrativeInput } from './services/scenario-narrative.js';
-export { extractFlightFeatures } from './services/extraction.js';
-export { createAiOrchestrator } from './orchestrator.js';
-export type { AiOrchestrator } from './orchestrator.js';
-export { PROMPTS } from './prompts/templates.js';
+// ---------------------------------------------------------------------------
+// @actuaryos/ai — barrel export
+// ---------------------------------------------------------------------------
+
+export {
+  underwritingMemoPrompt,
+  reserveMemoPrompt,
+  claimsMemoPrompt,
+  featureExtractionPrompt,
+} from "./prompts";
+
+export { MockAIProvider } from "./mock";
+export { GeminiProvider } from "./gemini";
+export { AnthropicProvider } from "./anthropic";

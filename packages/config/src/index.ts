@@ -1,4 +1,7 @@
-export { envSchema, parseEnv, resetEnvCache } from './env.js';
-export type { Env } from './env.js';
-export { getFeatureFlags } from './feature-flags.js';
-export type { FeatureFlags } from './feature-flags.js';
+// ---------------------------------------------------------------------------
+// @actuaryos/config — barrel export
+// ---------------------------------------------------------------------------
+
+export { getEnv, resetEnv, isLiveXrpl, isLiveAI, isLiveLiquid } from "./env";
+export type { Env } from "./env";
+export { createAdapterRegistry } from "./registry";

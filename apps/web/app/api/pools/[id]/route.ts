@@ -1,19 +1,22 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getPoolService } from '@/lib/server/services';
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-  return proxyToBackend(`/pools/${id}`);
-}
+export const GET = apiHandler(
+  async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    const { id } = await params;
+    const { ctx, service } = getPoolService();
+    const pool = await service.getById(ctx, id);
+    return NextResponse.json(pool);
+  },
+) as any;
 
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-  const body = await req.json();
-  return proxyToBackend(`/pools/${id}`, { method: 'PATCH', body });
-}
+export const PATCH = apiHandler(
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    const { id } = await params;
+    const body = await req.json();
+    const { ctx, service } = getPoolService();
+    const pool = await service.updateStatus(ctx, id, body.status, body.userId);
+    return NextResponse.json(pool);
+  },
+) as any;

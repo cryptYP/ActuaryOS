@@ -1,8 +1,10 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend, extractSearchParams } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { apiHandler, parseSearchParams } from '@/lib/server/api-helpers';
+import { getDashboardService } from '@/lib/server/services';
 
-export async function GET(req: NextRequest) {
-  return proxyToBackend('/dashboard/summary', {
-    searchParams: extractSearchParams(req),
-  });
-}
+export const GET = apiHandler(async (req: NextRequest) => {
+  const params = parseSearchParams(req);
+  const { ctx, service } = getDashboardService();
+  const summary = await service.getSummary(ctx, params.poolId);
+  return NextResponse.json(summary);
+});

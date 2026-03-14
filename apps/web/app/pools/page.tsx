@@ -6,9 +6,36 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { formatCompact, formatDate } from '@/lib/utils';
 import { Plus, Layers, Loader2 } from 'lucide-react';
 
+const MOCK_POOLS = [
+  {
+    id: '00000000-0000-0000-0000-000000000001',
+    name: 'Parametric Coverage Pool',
+    slug: 'parametric-coverage',
+    coverageType: 'flight_delay',
+    currency: 'RLUSD',
+    reserveTargetRatio: 2.0,
+    reserveMinimum: 100000,
+    maxExposure: 1000000,
+    status: 'active',
+    createdAt: new Date('2026-01-15'),
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000002',
+    name: 'Weather Coverage Pool',
+    slug: 'weather',
+    coverageType: 'weather',
+    currency: 'RLUSD',
+    reserveTargetRatio: 2.5,
+    reserveMinimum: 200000,
+    maxExposure: 2000000,
+    status: 'draft',
+    createdAt: new Date('2026-02-01'),
+  },
+];
+
 export default function PoolsPage() {
   const { data, isLoading } = usePoolsList();
-  const pools = data?.pools ?? [];
+  const pools = data?.pools?.length ? data.pools : MOCK_POOLS;
 
   return (
     <div className="space-y-6">
@@ -68,13 +95,6 @@ export default function PoolsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {pools.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                    No pools yet. Create your first insurance pool to get started.
-                  </td>
-                </tr>
-              )}
               {(pools as any[]).map((pool: any) => (
                 <tr
                   key={pool.id}

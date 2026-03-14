@@ -26,12 +26,12 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   return (
-    <aside className="fixed inset-y-0 left-0 z-50 flex w-56 flex-col border-r border-border bg-card">
+    <aside className="fixed inset-y-0 left-0 z-50 flex w-56 flex-col border-r border-neutral-200 bg-white">
       {/* Logo */}
-      <div className="flex h-14 items-center gap-2 border-b border-border px-4">
-        <Shield className="h-6 w-6 text-primary" />
-        <span className="text-lg font-bold tracking-tight text-foreground">
-          Actuary<span className="text-primary">OS</span>
+      <div className="flex h-14 items-center gap-2 border-b border-neutral-200 px-4">
+        <Shield className="h-6 w-6 text-black" />
+        <span className="text-lg font-bold tracking-tight text-neutral-900">
+          Actuary<span className="text-neutral-400">OS</span>
         </span>
       </div>
 
@@ -43,9 +43,9 @@ export function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-border px-4 py-3">
-        <p className="text-xs text-muted-foreground">
-          v0.0.1 &middot; Parametric
+      <div className="border-t border-neutral-200 px-4 py-3">
+        <p className="text-xs text-neutral-400">
+          v1.0.0 &middot; Risk Platform
         </p>
       </div>
     </aside>

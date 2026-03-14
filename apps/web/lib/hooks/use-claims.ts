@@ -2,8 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Claim, ClaimResult, EvaluateClaimRequest } from '@actuaryos/types';
 
 export function useClaimsList(filters?: { policyId?: string; status?: string }) {
   const params = new URLSearchParams();
@@ -14,7 +13,7 @@ export function useClaimsList(filters?: { policyId?: string; status?: string }) 
   return useQuery({
     queryKey: ['claims', filters],
     queryFn: () =>
-      api.get<{ claims: any[]; total: number }>(
+      api.get<{ claims: Claim[]; total: number }>(
         `/claims${qs ? `?${qs}` : ''}`,
       ),
   });
@@ -23,7 +22,7 @@ export function useClaimsList(filters?: { policyId?: string; status?: string }) 
 export function useClaim(id: string) {
   return useQuery({
     queryKey: ['claims', id],
-    queryFn: () => api.get<any>(`/claims/${id}`),
+    queryFn: () => api.get<Claim>(`/claims/${id}`),
     enabled: !!id,
   });
 }
@@ -31,8 +30,8 @@ export function useClaim(id: string) {
 export function useEvaluateClaim() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { triggerId: string; policyId: string }) =>
-      api.post<any>('/claims/evaluate', input),
+    mutationFn: (input: EvaluateClaimRequest) =>
+      api.post<ClaimResult>('/claims/evaluate', input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['claims'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });

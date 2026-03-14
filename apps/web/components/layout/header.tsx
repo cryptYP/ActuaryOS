@@ -21,30 +21,29 @@ export function Header() {
   const pathname = usePathname();
   const { address, isConnected, network } = useWalletStore();
 
-  // Match page title
   const matchedKey = Object.keys(PAGE_TITLES).find((k) =>
     pathname.startsWith(k),
   );
   const title = matchedKey ? PAGE_TITLES[matchedKey] : 'ActuaryOS';
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-sm">
-      <h1 className="text-lg font-semibold text-foreground">{title}</h1>
+    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-neutral-200 bg-white/80 px-6 backdrop-blur-sm">
+      <h1 className="text-lg font-semibold text-neutral-900">{title}</h1>
       <Link
         href="/wallet"
-        className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:border-primary/40 hover:bg-muted"
+        className="flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 text-sm transition-colors hover:border-neutral-400 hover:bg-neutral-50"
       >
-        <Wallet className="h-4 w-4 text-muted-foreground" />
+        <Wallet className="h-4 w-4 text-neutral-400" />
         {isConnected ? (
           <>
-            <Circle className="h-2 w-2 fill-emerald-400 text-emerald-400" />
-            <span className="font-mono text-xs text-foreground">
+            <Circle className="h-2 w-2 fill-emerald-500 text-emerald-500" />
+            <span className="font-mono text-xs text-neutral-900">
               {truncateAddress(address!)}
             </span>
-            <span className="text-xs text-muted-foreground">{network}</span>
+            <span className="text-xs text-neutral-400">{network}</span>
           </>
         ) : (
-          <span className="text-muted-foreground">Connect Wallet</span>
+          <span className="text-neutral-500">Connect Wallet</span>
         )}
       </Link>
     </header>

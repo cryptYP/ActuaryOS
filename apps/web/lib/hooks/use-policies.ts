@@ -2,8 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Policy, CreatePolicyRequest } from '@actuaryos/types';
 
 export function usePoliciesList(filters?: { poolId?: string; status?: string }) {
   const params = new URLSearchParams();
@@ -14,7 +13,7 @@ export function usePoliciesList(filters?: { poolId?: string; status?: string }) 
   return useQuery({
     queryKey: ['policies', filters],
     queryFn: () =>
-      api.get<{ policies: any[]; total: number }>(
+      api.get<{ policies: Policy[]; total: number }>(
         `/policies${qs ? `?${qs}` : ''}`,
       ),
   });
@@ -23,7 +22,7 @@ export function usePoliciesList(filters?: { poolId?: string; status?: string }) 
 export function usePolicy(id: string) {
   return useQuery({
     queryKey: ['policies', id],
-    queryFn: () => api.get<any>(`/policies/${id}`),
+    queryFn: () => api.get<Policy>(`/policies/${id}`),
     enabled: !!id,
   });
 }
@@ -31,8 +30,8 @@ export function usePolicy(id: string) {
 export function useCreatePolicy() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { quoteId: string; policyholderId: string }) =>
-      api.post<any>('/policies', input),
+    mutationFn: (input: CreatePolicyRequest) =>
+      api.post<Policy>('/policies', input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['policies'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });

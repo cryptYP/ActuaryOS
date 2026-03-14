@@ -1,7 +1,12 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { EvaluateClaimRequestSchema } from '@actuaryos/types';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getClaimService } from '@/lib/server/services';
 
-export async function POST(req: NextRequest) {
+export const POST = apiHandler(async (req: NextRequest) => {
   const body = await req.json();
-  return proxyToBackend('/claims/evaluate', { method: 'POST', body });
-}
+  const input = EvaluateClaimRequestSchema.parse(body);
+  const { ctx, service } = getClaimService();
+  const result = await service.evaluateClaim(ctx, input);
+  return NextResponse.json(result, { status: 201 });
+});

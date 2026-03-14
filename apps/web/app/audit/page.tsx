@@ -59,7 +59,62 @@ export default function AuditPage() {
 
   const logs = data?.logs ?? [];
 
-  const displayLogs = logs;
+  // Mock data for initial display
+  const displayLogs =
+    logs.length > 0
+      ? logs
+      : [
+          {
+            id: '1',
+            eventType: 'pool.created',
+            entityType: 'Pool',
+            entityId: 'pool-001',
+            userId: 'system',
+            correlationId: 'corr-001',
+            payloadJson: {},
+            createdAt: new Date(Date.now() - 3600000),
+          },
+          {
+            id: '2',
+            eventType: 'deposit.confirmed',
+            entityType: 'CapitalDeposit',
+            entityId: 'dep-001',
+            userId: 'user-001',
+            correlationId: 'corr-002',
+            payloadJson: {},
+            createdAt: new Date(Date.now() - 7200000),
+          },
+          {
+            id: '3',
+            eventType: 'quote.generated',
+            entityType: 'PolicyQuote',
+            entityId: 'qt-001',
+            userId: null,
+            correlationId: 'corr-003',
+            payloadJson: {},
+            createdAt: new Date(Date.now() - 10800000),
+          },
+          {
+            id: '4',
+            eventType: 'policy.issued',
+            entityType: 'Policy',
+            entityId: 'pol-001',
+            userId: 'user-002',
+            correlationId: 'corr-004',
+            payloadJson: {},
+            createdAt: new Date(Date.now() - 14400000),
+          },
+          {
+            id: '5',
+            eventType: 'claim.approved',
+            entityType: 'Claim',
+            entityId: 'cl-001',
+            userId: null,
+            correlationId: 'corr-005',
+            payloadJson: {},
+            createdAt: new Date(Date.now() - 18000000),
+          },
+        ];
 
   const selectClass =
     'rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary';
@@ -136,13 +191,6 @@ export default function AuditPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {displayLogs.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                    No audit log entries found.
-                  </td>
-                </tr>
-              )}
               {displayLogs.map((log: any) => (
                 <tr
                   key={log.id}

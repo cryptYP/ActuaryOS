@@ -1,17 +1,20 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { CreateDepositRequestSchema } from '@actuaryos/types';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getReserveService } from '@/lib/server/services';
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-  const body = await req.json();
-  return proxyToBackend(`/pools/${id}/deposits`, {
-    method: 'POST',
-    body: {
-      amount: body.amount,
-      depositorId: body.depositorId ?? 'system',
-    },
-  });
-}
+export const POST = apiHandler(
+  async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    const { id } = await params;
+    const body = await req.json();
+    const input = CreateDepositRequestSchema.parse({ ...body, poolId: id });
+    const { ctx, service } = getReserveService();
+    const deposit = await service.recordDeposit(ctx, {
+      poolId: id,
+      userId: body.userId ?? 'system',
+      amount: input.amount,
+      currency: input.currency,
+    });
+    return NextResponse.json(deposit, { status: 201 });
+  },
+) as any;

@@ -1,16 +1,19 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { ReserveQuoteRequestSchema } from '@actuaryos/types';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getLiquidReserveService } from '@/lib/server/services';
 
-export async function POST(req: NextRequest) {
+export const POST = apiHandler(async (req: NextRequest) => {
   const body = await req.json();
-  return proxyToBackend('/reserve-terminal/quote', {
-    method: 'POST',
-    body: {
-      poolId: body.poolId,
-      fromAsset: body.action === 'unwind' ? 'L-BTC' : 'RLUSD',
-      toAsset: body.action === 'unwind' ? 'RLUSD' : 'L-BTC',
-      amount: body.notional ?? body.amount,
-      reason: body.action ?? 'rebalance',
-    },
-  });
-}
+  const input = ReserveQuoteRequestSchema.parse(body);
+  const { ctx, service } = getLiquidReserveService();
+
+  let result;
+  if (input.action === 'unwind') {
+    result = await service.quoteUnwind(ctx, input);
+  } else {
+    result = await service.quoteDeployment(ctx, input);
+  }
+
+  return NextResponse.json(result, { status: 201 });
+});

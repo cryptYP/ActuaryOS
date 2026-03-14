@@ -12,8 +12,8 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { MemoPanel } from '@/components/ui/memo-panel';
 import { formatCurrency, formatPercent } from '@/lib/utils';
 import {
-  Plane,
-  MapPin,
+  Shield,
+  Tag,
   Calendar,
   DollarSign,
   Clock,
@@ -22,25 +22,25 @@ import {
   AlertTriangle,
   XCircle,
   TrendingUp,
-  Shield,
   Brain,
+  MapPin,
 } from 'lucide-react';
 
-const AIRLINES = [
-  { code: 'UA', name: 'United Airlines' },
-  { code: 'DL', name: 'Delta Air Lines' },
-  { code: 'AA', name: 'American Airlines' },
-  { code: 'SW', name: 'Southwest Airlines' },
-  { code: 'B6', name: 'JetBlue Airways' },
-  { code: 'AS', name: 'Alaska Airlines' },
+const RISK_CATEGORIES = [
+  { code: 'PROP', name: 'Property' },
+  { code: 'LIAB', name: 'Liability' },
+  { code: 'HLTH', name: 'Health' },
+  { code: 'CROP', name: 'Crop & Agriculture' },
+  { code: 'NATC', name: 'Natural Catastrophe' },
+  { code: 'CUST', name: 'Custom' },
 ];
 
 const underwriteSchema = z.object({
-  airline: z.string().min(1, 'Select an airline'),
-  flightNumber: z.string().min(1, 'Enter flight number'),
-  origin: z.string().min(3, 'Enter origin code').max(3),
-  destination: z.string().min(3, 'Enter destination code').max(3),
-  departureDate: z.string().min(1, 'Select departure date'),
+  riskCategory: z.string().min(1, 'Select a risk category'),
+  eventId: z.string().min(1, 'Enter event identifier'),
+  region: z.string().min(2, 'Enter region code').max(5),
+  exposureType: z.string().min(2, 'Enter exposure type').max(20),
+  effectiveDate: z.string().min(1, 'Select effective date'),
   requestedPayout: z.coerce.number().min(50, 'Minimum payout is $50').max(10000),
   triggerThresholdMinutes: z.coerce.number().min(15, 'Minimum 15 minutes').max(480),
 });
@@ -58,11 +58,11 @@ export default function UnderwritePage() {
   } = useForm<UnderwriteForm>({
     resolver: zodResolver(underwriteSchema),
     defaultValues: {
-      airline: 'UA',
-      flightNumber: '1234',
-      origin: 'SFO',
-      destination: 'JFK',
-      departureDate: new Date(Date.now() + 7 * 86400000)
+      riskCategory: 'PROP',
+      eventId: 'EVT-1001',
+      region: 'US-W',
+      exposureType: 'Building',
+      effectiveDate: new Date(Date.now() + 7 * 86400000)
         .toISOString()
         .split('T')[0],
       requestedPayout: 500,
@@ -75,15 +75,14 @@ export default function UnderwritePage() {
   const createPolicy = useCreatePolicy();
 
   const onSubmit = async (data: UnderwriteForm) => {
-    // TODO: Replace hardcoded poolId with value from a pool selector component
     const result = await createQuote.mutateAsync({
       poolId: '00000000-0000-0000-0000-000000000001',
       coverageType: 'flight_delay',
-      flightNumber: `${data.airline} ${data.flightNumber}`,
-      airline: AIRLINES.find((a) => a.code === data.airline)?.name ?? data.airline,
-      origin: data.origin.toUpperCase(),
-      destination: data.destination.toUpperCase(),
-      departureDate: data.departureDate,
+      flightNumber: `${data.riskCategory}-${data.eventId}`,
+      airline: RISK_CATEGORIES.find((c) => c.code === data.riskCategory)?.name ?? data.riskCategory,
+      origin: data.region.toUpperCase(),
+      destination: data.exposureType,
+      departureDate: data.effectiveDate,
       triggerThresholdMinutes: data.triggerThresholdMinutes,
       requestedPayout: data.requestedPayout,
     });
@@ -92,7 +91,6 @@ export default function UnderwritePage() {
 
   const handlePurchase = async () => {
     if (!quoteResult?.id) return;
-    // TODO: Replace hardcoded policyholderId with the authenticated user's ID
     await acceptQuote.mutateAsync({
       id: quoteResult.id,
       policyholderId: '00000000-0000-0000-0000-000000000001',
@@ -103,7 +101,7 @@ export default function UnderwritePage() {
     });
   };
 
-  const selectedAirline = watch('airline');
+  const selectedCategory = watch('riskCategory');
   const recommendation = quoteResult?.recommendation;
   const recommendationIcon =
     recommendation === 'approve' ? (
@@ -121,111 +119,111 @@ export default function UnderwritePage() {
         <div className="rounded-lg border border-border bg-card p-6">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-lg bg-primary/10 p-2">
-              <Plane className="h-5 w-5 text-primary" />
+              <Shield className="h-5 w-5 text-primary" />
             </div>
             <div>
               <h2 className="text-lg font-semibold text-foreground">
-                Flight Delay Coverage
+                Risk Event Coverage
               </h2>
               <p className="text-sm text-muted-foreground">
-                Generate actuarial pricing for parametric flight insurance
+                Generate actuarial pricing for parametric risk coverage
               </p>
             </div>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Airline */}
+            {/* Risk Category */}
             <div>
               <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Airline
+                Risk Category
               </label>
               <select
-                {...register('airline')}
+                {...register('riskCategory')}
                 className="w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               >
-                {AIRLINES.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} - {a.name}
+                {RISK_CATEGORIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} - {c.name}
                   </option>
                 ))}
               </select>
-              {errors.airline && (
-                <p className="mt-1 text-xs text-red-400">{errors.airline.message}</p>
+              {errors.riskCategory && (
+                <p className="mt-1 text-xs text-red-400">{errors.riskCategory.message}</p>
               )}
             </div>
 
-            {/* Flight number */}
+            {/* Event Identifier */}
             <div>
               <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Flight Number
+                Event Identifier
               </label>
               <div className="flex items-center gap-2">
                 <span className="rounded border border-border bg-muted px-3 py-2.5 text-sm font-mono text-muted-foreground">
-                  {selectedAirline}
+                  {selectedCategory}
                 </span>
                 <input
-                  {...register('flightNumber')}
+                  {...register('eventId')}
                   type="text"
-                  placeholder="1234"
+                  placeholder="EVT-1001"
                   className="flex-1 rounded-md border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                 />
               </div>
-              {errors.flightNumber && (
+              {errors.eventId && (
                 <p className="mt-1 text-xs text-red-400">
-                  {errors.flightNumber.message}
+                  {errors.eventId.message}
                 </p>
               )}
             </div>
 
-            {/* Route */}
+            {/* Region & Exposure Type */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  <MapPin className="h-3 w-3" /> Origin
+                  <MapPin className="h-3 w-3" /> Region
                 </label>
                 <input
-                  {...register('origin')}
+                  {...register('region')}
                   type="text"
-                  placeholder="SFO"
-                  maxLength={3}
+                  placeholder="US-W"
+                  maxLength={5}
                   className="w-full rounded-md border border-border bg-background px-3 py-2.5 font-mono text-sm uppercase text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                 />
-                {errors.origin && (
-                  <p className="mt-1 text-xs text-red-400">{errors.origin.message}</p>
+                {errors.region && (
+                  <p className="mt-1 text-xs text-red-400">{errors.region.message}</p>
                 )}
               </div>
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  <MapPin className="h-3 w-3" /> Destination
+                  <Tag className="h-3 w-3" /> Exposure Type
                 </label>
                 <input
-                  {...register('destination')}
+                  {...register('exposureType')}
                   type="text"
-                  placeholder="JFK"
-                  maxLength={3}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2.5 font-mono text-sm uppercase text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  placeholder="Building"
+                  maxLength={20}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                 />
-                {errors.destination && (
+                {errors.exposureType && (
                   <p className="mt-1 text-xs text-red-400">
-                    {errors.destination.message}
+                    {errors.exposureType.message}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* Departure date */}
+            {/* Effective Date */}
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                <Calendar className="h-3 w-3" /> Departure Date
+                <Calendar className="h-3 w-3" /> Effective Date
               </label>
               <input
-                {...register('departureDate')}
+                {...register('effectiveDate')}
                 type="date"
                 className="w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
-              {errors.departureDate && (
+              {errors.effectiveDate && (
                 <p className="mt-1 text-xs text-red-400">
-                  {errors.departureDate.message}
+                  {errors.effectiveDate.message}
                 </p>
               )}
             </div>

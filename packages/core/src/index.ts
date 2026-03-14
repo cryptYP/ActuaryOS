@@ -1,18 +1,33 @@
-export type { ServiceContext, Repositories } from './context.js';
-export type { DomainEvent } from './events/event-types.js';
-export { DomainEventEmitter } from './events/event-emitter.js';
-export { PoolService } from './services/pool.service.js';
-export { ReserveService } from './services/reserve.service.js';
-export { QuoteService } from './services/quote.service.js';
-export { UnderwritingService } from './services/underwriting.service.js';
-export { PolicyService } from './services/policy.service.js';
-export { TriggerService } from './services/trigger.service.js';
-export { ClaimService } from './services/claim.service.js';
-export { PayoutService } from './services/payout.service.js';
-export { SettlementService } from './services/settlement.service.js';
-export { LiquidReserveService } from './services/liquid-reserve.service.js';
-export { XrplService } from './services/xrpl.service.js';
-export { AuditService } from './services/audit.service.js';
-export { DashboardService } from './services/dashboard.service.js';
-export { WalletService } from './services/wallet.service.js';
-export { AiService } from './services/ai-service.js';
+// ---------------------------------------------------------------------------
+// @actuaryos/core — barrel export
+// ---------------------------------------------------------------------------
+
+// Context
+export { type ServiceContext } from './context';
+
+// Events
+export { InMemoryEventBus } from './events';
+
+// Errors
+export {
+  NotFoundError,
+  ValidationError,
+  InsufficientReserveError,
+  AdapterError,
+  DuplicateClaimError,
+} from './errors';
+
+// Services
+export { PoolService } from './pool.service';
+export { ReserveService } from './reserve.service';
+export { QuoteService } from './quote.service';
+export { UnderwritingService } from './underwriting.service';
+export { PolicyService } from './policy.service';
+export { TriggerService } from './trigger.service';
+export { ClaimService } from './claim.service';
+export { PayoutService } from './payout.service';
+export { SettlementService } from './settlement.service';
+export { LiquidReserveService } from './liquid-reserve.service';
+export { AuditService } from './audit.service';
+export { DashboardService } from './dashboard.service';
+export { AiOrchestrationService } from './ai-orchestration.service';

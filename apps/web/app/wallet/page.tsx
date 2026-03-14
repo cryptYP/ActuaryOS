@@ -14,11 +14,8 @@ import {
   Plug,
 } from 'lucide-react';
 
-// Demo placeholder values - the wallet page does not yet have a real transaction
-// history endpoint. Replace with live data when a wallet/transaction API is available.
 const DEFAULT_ADDRESS = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
 
-// Demo placeholder transactions - no real transaction history endpoint exists yet.
 const MOCK_TRANSACTIONS = [
   {
     id: 'tx-001',

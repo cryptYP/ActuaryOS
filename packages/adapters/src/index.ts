@@ -1,10 +1,4 @@
-export type { IXrplAdapter, XrplPaymentParams, XrplEscrowParams, XrplTransactionResult } from './interfaces/xrpl-adapter.js';
-export type { ILiquidAdapter, LiquidQuoteParams, LiquidQuoteResult, LiquidExecutionResult, LiquidMarketSnapshot } from './interfaces/liquid-adapter.js';
-export type { IFlightDataAdapter, FlightStatus } from './interfaces/flight-data.js';
-export { XrplAdapter } from './xrpl/xrpl-adapter.js';
-export { MockXrplAdapter } from './xrpl/mock-xrpl-adapter.js';
-export { LiquidAdapter } from './liquid/liquid-adapter.js';
-export { MockLiquidAdapter } from './liquid/mock-liquid-adapter.js';
-export { MockFlightDataAdapter } from './flight-data/mock-flight-data.js';
-export { createAdapters } from './factory.js';
-export type { Adapters } from './factory.js';
+export { MockXrplAdapter, XrplLiveAdapter, XrplAdapterError } from "./xrpl";
+export type { XrplLiveConfig } from "./xrpl";
+export { MockLiquidAdapter } from "./liquid";
+export { MockFlightDataAdapter } from "./flight";

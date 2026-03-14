@@ -83,7 +83,7 @@ export default function CreatePoolPage() {
             <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Pool Name
             </label>
-            <input {...register('name')} className={inputClass} placeholder="Flight Delay Pool" />
+            <input {...register('name')} className={inputClass} placeholder="Parametric Coverage Pool" />
             {errors.name && <p className="mt-1 text-xs text-red-400">{errors.name.message}</p>}
           </div>
 
@@ -91,7 +91,7 @@ export default function CreatePoolPage() {
             <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Slug
             </label>
-            <input {...register('slug')} className={inputClass} placeholder="flight-delay" />
+            <input {...register('slug')} className={inputClass} placeholder="parametric-coverage" />
             {errors.slug && <p className="mt-1 text-xs text-red-400">{errors.slug.message}</p>}
           </div>
 
@@ -100,10 +100,10 @@ export default function CreatePoolPage() {
               Coverage Type
             </label>
             <select {...register('coverageType')} className={inputClass}>
-              <option value="flight_delay">Flight Delay</option>
+              <option value="flight_delay">Parametric Coverage</option>
               <option value="weather">Weather</option>
-              <option value="shipping">Shipping</option>
-              <option value="event_cancellation">Event Cancellation</option>
+              <option value="shipping">Property & Logistics</option>
+              <option value="event_cancellation">Event & Liability</option>
               <option value="custom">Custom</option>
             </select>
           </div>

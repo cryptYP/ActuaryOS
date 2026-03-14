@@ -39,23 +39,23 @@ const INTEGRATIONS = [
     envVar: 'AI_PROVIDER',
   },
   {
-    name: 'Flight Data',
+    name: 'Event Data',
     icon: <Zap className="h-5 w-5" />,
     status: 'mock',
-    description: 'Historical delay rates and weather risk scoring',
-    envVar: 'FLIGHT_DATA_ADAPTER',
+    description: 'Historical event rates and risk factor scoring',
+    envVar: 'EVENT_DATA_ADAPTER',
   },
   {
     name: 'PostgreSQL',
     icon: <Database className="h-5 w-5" />,
     status: 'live',
-    description: 'Primary database with Prisma ORM',
+    description: 'Primary database with Drizzle ORM',
     envVar: 'DATABASE_URL',
   },
 ];
 
 export default function AdminPage() {
-  const [triggerFlight, setTriggerFlight] = useState('UA 1234');
+  const [triggerEventId, setTriggerEventId] = useState('EVT-1234');
   const [triggerDate, setTriggerDate] = useState('2026-03-20');
   const [triggerDelay, setTriggerDelay] = useState(60);
   const [seeded, setSeeded] = useState(false);
@@ -64,7 +64,7 @@ export default function AdminPage() {
 
   const handleSimulate = async () => {
     await simulateTrigger.mutateAsync({
-      flightNumber: triggerFlight,
+      flightNumber: triggerEventId,
       departureDate: triggerDate,
       delayMinutes: triggerDelay,
     });
@@ -164,18 +164,18 @@ export default function AdminPage() {
           <div className="space-y-3">
             <div>
               <label className="mb-1 block text-xs text-muted-foreground">
-                Flight Number
+                Event Identifier
               </label>
               <input
                 type="text"
-                value={triggerFlight}
-                onChange={(e) => setTriggerFlight(e.target.value)}
+                value={triggerEventId}
+                onChange={(e) => setTriggerEventId(e.target.value)}
                 className={inputClass}
               />
             </div>
             <div>
               <label className="mb-1 block text-xs text-muted-foreground">
-                Departure Date
+                Event Date
               </label>
               <input
                 type="date"
@@ -186,7 +186,7 @@ export default function AdminPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs text-muted-foreground">
-                Delay (minutes)
+                Threshold (minutes)
               </label>
               <input
                 type="number"
@@ -237,7 +237,7 @@ export default function AdminPage() {
             { label: 'Node Env', value: 'development' },
             { label: 'App Version', value: '0.0.1' },
             { label: 'API Base', value: '/api' },
-            { label: 'DB Engine', value: 'PostgreSQL + Prisma' },
+            { label: 'DB Engine', value: 'PostgreSQL + Drizzle' },
           ].map((item) => (
             <div
               key={item.label}

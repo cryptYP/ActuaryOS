@@ -2,20 +2,19 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Pool, CreatePoolRequest } from '@actuaryos/types';
 
 export function usePoolsList() {
   return useQuery({
     queryKey: ['pools'],
-    queryFn: () => api.get<{ pools: any[]; total: number }>('/pools'),
+    queryFn: () => api.get<{ pools: Pool[]; total: number }>('/pools'),
   });
 }
 
 export function usePool(id: string) {
   return useQuery({
     queryKey: ['pools', id],
-    queryFn: () => api.get<any>(`/pools/${id}`),
+    queryFn: () => api.get<Pool>(`/pools/${id}`),
     enabled: !!id,
   });
 }
@@ -23,8 +22,8 @@ export function usePool(id: string) {
 export function useCreatePool() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Record<string, unknown>) =>
-      api.post<any>('/pools', input),
+    mutationFn: (input: CreatePoolRequest) =>
+      api.post<Pool>('/pools', input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pools'] });
     },
@@ -35,7 +34,7 @@ export function useUpdatePoolStatus() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
-      api.patch<any>(`/pools/${id}`, { status }),
+      api.patch<Pool>(`/pools/${id}`, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pools'] });
     },
@@ -64,7 +63,7 @@ export function useRecordDeposit() {
 export function useReserveBalance(poolId: string) {
   return useQuery({
     queryKey: ['reserves', poolId],
-    queryFn: () => api.get<any>(`/pools/${poolId}/reserves`),
+    queryFn: () => api.get(`/pools/${poolId}/reserves`),
     enabled: !!poolId,
   });
 }

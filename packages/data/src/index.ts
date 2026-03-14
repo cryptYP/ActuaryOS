@@ -1,11 +1,26 @@
-export { getPrismaClient, disconnectPrisma } from './client.js';
-export type { PrismaClient } from './client.js';
-export { PoolRepository } from './repositories/pool.repository.js';
-export { PolicyRepository } from './repositories/policy.repository.js';
-export { ClaimsRepository } from './repositories/claims.repository.js';
-export { ReserveRepository } from './repositories/reserve.repository.js';
-export { WalletRepository } from './repositories/wallet.repository.js';
-export { AiRepository } from './repositories/ai.repository.js';
-export { AuditRepository } from './repositories/audit.repository.js';
-export { UserRepository } from './repositories/user.repository.js';
-export { DashboardRepository } from './repositories/dashboard.repository.js';
+// ---------------------------------------------------------------------------
+// @actuaryos/data — public API
+// ---------------------------------------------------------------------------
+
+export { getDb, type Database } from './db';
+export * from './schema';
+export {
+  organizationRepo,
+  userRepo,
+  poolRepo,
+  reserveAccountRepo,
+  capitalDepositRepo,
+  policyQuoteRepo,
+  policyholderRepo,
+  policyRepo,
+  claimRepo,
+  payoutIntentRepo,
+  triggerEventRepo,
+  auditLogRepo,
+  aiRunRepo,
+  chainTransactionRepo,
+  reserveRebalanceIntentRepo,
+  reserveExecutionRepo,
+  reserveSnapshotRepo,
+  solvencySnapshotRepo,
+} from './repositories';

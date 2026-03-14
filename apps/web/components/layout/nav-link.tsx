@@ -23,8 +23,8 @@ export function NavLink({ href, icon, label }: NavLinkProps) {
       className={cn(
         'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
         isActive
-          ? 'bg-primary/10 text-primary'
-          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          ? 'bg-neutral-100 text-neutral-900 font-semibold'
+          : 'text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900',
       )}
     >
       <span className="flex-shrink-0">{icon}</span>

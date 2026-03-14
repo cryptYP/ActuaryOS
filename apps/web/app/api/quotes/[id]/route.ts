@@ -1,10 +1,12 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getQuoteService } from '@/lib/server/services';
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-  return proxyToBackend(`/quotes/${id}`);
-}
+export const GET = apiHandler(
+  async (_req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    const { id } = await params;
+    const { ctx, service } = getQuoteService();
+    const quote = await service.getQuote(ctx, id);
+    return NextResponse.json(quote);
+  },
+) as any;

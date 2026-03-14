@@ -2,8 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { AuditLog } from '@actuaryos/types';
 
 export function useAuditLogs(filters?: {
   eventType?: string;
@@ -21,7 +20,7 @@ export function useAuditLogs(filters?: {
   return useQuery({
     queryKey: ['audit', filters],
     queryFn: () =>
-      api.get<{ logs: any[]; total: number }>(
+      api.get<{ logs: AuditLog[]; total: number }>(
         `/audit${qs ? `?${qs}` : ''}`,
       ),
   });

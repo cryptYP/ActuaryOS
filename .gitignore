@@ -1,31 +1,10 @@
-# Dependencies
 node_modules/
-.pnpm-store/
-
-# Build
 dist/
-.turbo/
 .next/
-*.tsbuildinfo
-
-# Environment
 .env
 .env.local
-.env.*.local
-
-# Prisma
-prisma/generated/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-.DS_Store
-
-# Test
+*.tsbuildinfo
+.turbo/
 coverage/
-
-# Docker
-postgres-data/
-redis-data/
+.vercel/
+.vercel

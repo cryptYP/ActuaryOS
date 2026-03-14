@@ -1,23 +1,12 @@
-import type { NextRequest } from 'next/server';
-import { proxyToBackend } from '@/lib/server/backend-proxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { CreateQuoteRequestSchema } from '@actuaryos/types';
+import { apiHandler } from '@/lib/server/api-helpers';
+import { getQuoteService } from '@/lib/server/services';
 
-export async function POST(req: NextRequest) {
+export const POST = apiHandler(async (req: NextRequest) => {
   const body = await req.json();
-  return proxyToBackend('/quotes', {
-    method: 'POST',
-    body: {
-      poolId: body.poolId,
-      coverageType: body.coverageType ?? 'FLIGHT_DELAY',
-      coverageAmount: body.requestedPayout ?? body.coverageAmount,
-      inputData: {
-        flightNumber: body.flightNumber,
-        airline: body.airline,
-        origin: body.origin,
-        destination: body.destination,
-        departureDate: body.departureDate,
-        triggerThresholdMinutes: body.triggerThresholdMinutes,
-        requestedPayout: body.requestedPayout,
-      },
-    },
-  });
-}
+  const input = CreateQuoteRequestSchema.parse(body);
+  const { ctx, service } = getQuoteService();
+  const result = await service.generateQuote(ctx, input);
+  return NextResponse.json(result, { status: 201 });
+});
